@@ -74,6 +74,8 @@ import { rankCategories } from './categoryRank';
 import { toggleItem } from './checklist';
 import { NotesToasts, type NotesToastsHandle } from './NotesToasts';
 import { NoteList } from './NoteList';
+import { Density, setDensity, useDensity } from './density';
+import { Segmented } from '../../ui/Segmented';
 import { recordOpen } from './recent';
 import { ComposeForm } from './ComposeForm';
 import { useEscape } from '../../ui/useEscape';
@@ -133,6 +135,7 @@ export function NotesScreen({
   const { pathname, search, state } = useLocation();
   // The URL is untrusted: only exactly `view=today` switches the list to the Today view.
   const todayMode = useSearchParams()[0].get('view') === 'today';
+  const density = useDensity();
   const chatOpen = pathname === ROUTES.chat;
   const importing = pathname === ROUTES.import;
   const editId = useMatch('/notes/:id/edit')?.params.id;
@@ -585,6 +588,8 @@ export function NotesScreen({
         checklistDisabled={!online}
         checklistError={toggleChecklist.isError}
         workspaceName={workspaces.data?.find((w) => w.id === viewed.workspaceId)?.name}
+        today={today}
+        onSnooze={onSnoozeNote}
       />
     );
   } else if (pathname === ROUTES.review || editId !== undefined) {
@@ -765,23 +770,34 @@ export function NotesScreen({
                   },
                 })}
                 sort={
-                  <label className="flex items-center gap-2 text-sm text-muted">
-                    <span className="shrink-0">{t('notes.sort.label')}</span>
-                    <select
-                      value={sort}
-                      onChange={(e) => {
-                        const next = NoteSort.safeParse(e.target.value);
-                        if (next.success) saveSort.mutate({ noteSort: next.data });
+                  <div className="flex flex-col gap-3">
+                    <label className="flex items-center gap-2 text-sm text-muted">
+                      <span className="shrink-0">{t('notes.sort.label')}</span>
+                      <select
+                        value={sort}
+                        onChange={(e) => {
+                          const next = NoteSort.safeParse(e.target.value);
+                          if (next.success) saveSort.mutate({ noteSort: next.data });
+                        }}
+                        className="field min-h-11 w-auto py-1 text-sm text-fg"
+                      >
+                        {NoteSort.options.map((o) => (
+                          <option key={o} value={o}>
+                            {t(`notes.sort.${o}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Segmented
+                      label={t('notes.density.label')}
+                      options={Density.options}
+                      value={density}
+                      labelOf={(o) => t(`notes.density.${o ?? 'comfortable'}`)}
+                      onChange={(next) => {
+                        if (next) setDensity(next);
                       }}
-                      className="field min-h-11 w-auto py-1 text-sm text-fg"
-                    >
-                      {NoteSort.options.map((o) => (
-                        <option key={o} value={o}>
-                          {t(`notes.sort.${o}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    />
+                  </div>
                 }
               />
             </div>

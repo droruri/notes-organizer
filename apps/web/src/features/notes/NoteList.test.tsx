@@ -18,6 +18,38 @@ const props = {
   hiddenStatuses: [],
 };
 
+describe('NoteList density', () => {
+  it('renders rows instead of cards when compact is forced', () => {
+    const n = {
+      id: '00000000-0000-4000-8000-000000000001',
+      clientId: '00000000-0000-4000-9000-000000000001',
+      title: 'Plan',
+      body: '',
+      status: 'todo',
+      workspaceId: '00000000-0000-4000-a000-000000000000',
+      importance: null,
+      urgency: null,
+      dueDate: null,
+      snoozedUntil: null,
+      remindAt: null,
+      proposed: null,
+      unreadLinks: [],
+      categoryIds: [],
+      tagIds: [],
+      hasAudio: false,
+      attachments: [],
+      checklist: [],
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+    } satisfies Note;
+    const { rerender } = render(<NoteList {...props} notes={[n]} filtered={false} />);
+    expect(screen.queryByRole('button', { name: 'Expand' })).not.toBeNull();
+    rerender(<NoteList {...props} notes={[n]} filtered={false} compact />);
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull();
+    screen.getByRole('button', { name: /move to/ });
+  });
+});
+
 describe('NoteList', () => {
   it('says there are no notes yet when there are none', () => {
     render(<NoteList {...props} filtered={false} />);

@@ -3,7 +3,9 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { Section } from '../../ui/Section';
+import { useDensity } from './density';
 import { NoteCard } from './NoteCard';
+import { NoteRow } from './NoteRow';
 
 const PAGE = 50;
 
@@ -38,6 +40,7 @@ export const NoteList = memo(function NoteList({
   workspaceNames,
   selectedId,
   foldDone = false,
+  compact: forceCompact = false,
 }: {
   notes: Note[];
   /** Notes exist, but the filter hides all of them. */
@@ -59,8 +62,11 @@ export const NoteList = memo(function NoteList({
   selectedId?: string | undefined;
   /** Put done notes behind one closed "Done (N)" row after the open ones. */
   foldDone?: boolean;
+  /** Render rows whatever the saved density is (the board uses this). */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const compact = useDensity() === 'compact' || forceCompact;
   const split = useMemo(() => {
     if (!foldDone) return null;
     const open = notes.filter((n) => n.status !== 'done');
@@ -109,6 +115,7 @@ export const NoteList = memo(function NoteList({
           statusPendingId={statusPendingId}
           workspaceNames={workspaceNames}
           selectedId={selectedId}
+          compact={forceCompact}
         />
         <Section title={t('notes.status.done')} count={split.done.length} collapsible>
           <NoteList
@@ -124,6 +131,7 @@ export const NoteList = memo(function NoteList({
             statusPendingId={statusPendingId}
             workspaceNames={workspaceNames}
             selectedId={selectedId}
+            compact={forceCompact}
           />
         </Section>
       </div>
@@ -147,24 +155,40 @@ export const NoteList = memo(function NoteList({
     );
   }
   return (
-    <ul className="flex flex-col gap-3">
-      {notes.slice(0, shown).map((n) => (
-        <NoteCard
-          key={n.id}
-          note={n}
-          taxonomy={taxonomy}
-          categories={noteCategories(n, categoryOrder)}
-          today={today}
-          onOpen={onOpen}
-          onStatus={onStatus}
-          onToggleItem={onToggleItem}
-          onSnooze={onSnooze}
-          hiddenStatuses={hiddenStatuses}
-          statusPending={statusPendingId === n.id}
-          workspaceName={workspaceNames?.get(n.workspaceId)}
-          selected={selectedId === n.id}
-        />
-      ))}
+    <ul className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}>
+      {notes
+        .slice(0, shown)
+        .map((n) =>
+          compact ? (
+            <NoteRow
+              key={n.id}
+              note={n}
+              categories={noteCategories(n, categoryOrder)}
+              today={today}
+              onOpen={onOpen}
+              onStatus={onStatus}
+              hiddenStatuses={hiddenStatuses}
+              statusPending={statusPendingId === n.id}
+              selected={selectedId === n.id}
+            />
+          ) : (
+            <NoteCard
+              key={n.id}
+              note={n}
+              taxonomy={taxonomy}
+              categories={noteCategories(n, categoryOrder)}
+              today={today}
+              onOpen={onOpen}
+              onStatus={onStatus}
+              onToggleItem={onToggleItem}
+              onSnooze={onSnooze}
+              hiddenStatuses={hiddenStatuses}
+              statusPending={statusPendingId === n.id}
+              workspaceName={workspaceNames?.get(n.workspaceId)}
+              selected={selectedId === n.id}
+            />
+          ),
+        )}
       {more && <li ref={sentinel} aria-hidden className="h-px" />}
     </ul>
   );
