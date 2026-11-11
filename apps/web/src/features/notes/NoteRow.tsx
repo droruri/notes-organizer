@@ -9,6 +9,7 @@ import {
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
+import { useOnline } from '../offline/useOnline';
 import { checklistProgress } from './checklist';
 import { formatDate } from './formatDate';
 import { loadEditor } from './loadEditor';
@@ -51,6 +52,7 @@ export const NoteRow = memo(function NoteRow({
   selected?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const online = useOnline();
   const heading = noteHeading(note);
   const progress = checklistProgress(note.body);
   const overdue = isOverdue(note, today);
@@ -68,7 +70,7 @@ export const NoteRow = memo(function NoteRow({
             current: t(`notes.status.${tracked}`),
             next: t(`notes.status.${nextStatus(tracked, hiddenStatuses)}`),
           })}
-          disabled={statusPending}
+          disabled={statusPending || !online}
           onClick={() => onStatus(note, nextStatus(tracked, hiddenStatuses))}
           className="flex size-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50"
         >

@@ -78,6 +78,18 @@ describe('NoteRow', () => {
     );
   });
 
+  it('disables the status mark while offline', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      row(note());
+      expect(screen.getByRole('button', { name: /To do — move to/ }).hasAttribute('disabled')).toBe(
+        true,
+      );
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it('gives each status a distinct mark, a draft a pill and no status a spacer', () => {
     const { container } = render(
       <ul>
