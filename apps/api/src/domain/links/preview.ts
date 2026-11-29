@@ -1,6 +1,5 @@
 import { Readability } from '@mozilla/readability';
 import { videoEmbed, youtubeId, vimeoId, type LinkContext, type LinkPreview } from '@notes/shared';
-import { JSDOM } from 'jsdom';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -161,7 +160,10 @@ function absolute(href: string | null, base: string): string | null {
   }
 }
 
-export function parsePage(html: string, pageUrl: string): Parsed {
+// jsdom is loaded on first use: importing it is over half the API's boot time, and a slow boot
+// makes Render's wake from sleep fail (503 hibernate-wake-error) before the server listens.
+export async function parsePage(html: string, pageUrl: string): Promise<Parsed> {
+  const { JSDOM } = await import('jsdom');
   const dom = new JSDOM(html, { url: pageUrl });
   const doc = dom.window.document;
   const titleTag = decodeEntities(doc.querySelector('title')?.textContent ?? '');
@@ -354,7 +356,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
       );
       if (!meta?.title) return failed;
       const page = await fetchPage(url, ctx);
-      const description = page ? parsePage(page.text, page.url).description : null;
+      const description = page ? (await parsePage(page.text, page.url)).description : null;
       return {
         url,
         ok: true,
@@ -379,7 +381,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     }
     const page = await fetchPage(url, ctx);
     if (!page) return failed;
-    const parsed = parsePage(page.text, page.url);
+    const parsed = await parsePage(page.text, page.url);
     const text = parsed.paragraphs.join('\n').slice(0, TEXT_FOR_CLAUDE);
     if (parsed.title === null && parsed.description === null && text === '') return failed;
     return {
