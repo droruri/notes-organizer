@@ -59,10 +59,15 @@ test('a failed background refresh keeps the saved categories, so the next open s
   await signInAndExpire(page);
   const api = `**/localhost:${process.env.E2E_API_PORT ?? '3000'}/**`;
   // Every refetch fails; the failed state must not erase the saved queries.
-  await page.route(api, (route) => route.abort());
+  let aborted = 0;
+  await page.route(api, (route) => {
+    aborted += 1;
+    return route.abort();
+  });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
-  await page.waitForTimeout(2500);
+  await expect.poll(() => aborted).toBeGreaterThan(0);
+  await page.waitForTimeout(500); // let the failed state be persisted
   await page.unroute(api);
   await page.route(api, () => new Promise(() => {}));
   await page.reload();

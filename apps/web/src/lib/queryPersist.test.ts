@@ -168,7 +168,16 @@ describe('query cache persistence', () => {
       buster: '',
       clientState: dehydrate(qc, { shouldDehydrateQuery }),
     });
-    const names = (await persister.restoreClient())?.clientState.queries.map((x) => x.queryKey[0]);
-    expect(names).toEqual(expect.arrayContaining(['taxonomy', 'settings', 'workspaces']));
+    const restored = (await persister.restoreClient())?.clientState.queries ?? [];
+    const expected: Record<string, unknown> = {
+      taxonomy: { categories: [], tags: [] },
+      settings: { noteSort: 'newest' },
+      workspaces: [],
+    };
+    for (const [key, data] of Object.entries(expected)) {
+      const q = restored.find((x) => x.queryKey[0] === key);
+      expect(q?.state.data).toEqual(data);
+      expect(q?.state.status).toBe('success');
+    }
   });
 });
