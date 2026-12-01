@@ -390,7 +390,7 @@ and Re-analyze are the safety net.
   While `navigator.onLine` but `useOnline()` is false the banner says the server isn't answering.
 - The app shell is precached by `vite-plugin-pwa`. The React Query cache for notes, taxonomy and
   settings is persisted to IndexedDB (`lib/queryPersist.ts`, 7 days), parsed against the shared
-  schemas on restore, so the last-synced notes are readable offline after a cold start. Sign-out
+  schemas on restore, so the last-synced notes are readable offline after a cold start. The last good result is kept when a refresh fails. Sign-out
   (or any transition to signed out) clears it. Offline, queued notes show in a "ממתינים לשליחה (N)"
   section above the cached notes; editing stays disabled.
 - A reload shows the cached notes without waiting for `/me`, using the last known access per user
