@@ -396,7 +396,12 @@ and Re-analyze are the safety net.
 - A reload shows the cached notes without waiting for `/me`, using the last known access per user
   (`localStorage` `notes-last-access-v1`, `{userId, isAdmin}`, only `allowed` is stored, Zod-parsed,
   cleared on sign-out, user switch and revoke). `/me` is re-checked in the background; a 403 there
-  wipes the cache.
+  wipes the cache. The record is used only while auth-js still has the session in `localStorage`
+  (`storedUserId()`), so the notes open at once even when an expired token's refresh is slow or
+  hangs. A `null` session from auth-js with the session still stored is a failed refresh (network,
+  5xx), not a sign-out: keep the notes and the last access (allowed, not admin if unknown); auth-js
+  retries and `TOKEN_REFRESHED` re-checks `/me`. Real sign-out and a rejected token remove the
+  stored session first, so they wipe as before; an offline `signOut` removes it itself.
 - **Sync pill** (`features/offline/SyncPill.tsx`, state in `syncStatus.ts`): a fixed pill at the
   top for the notes sync. `watchNotesSync` (wired in `App.tsx`) marks a fetch as *background* when
   cached data exists and no mutation is in flight (the first load and the user's own saves show

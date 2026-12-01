@@ -1,0 +1,54 @@
+import { expect, test, type Page } from '@playwright/test';
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+async function signInAndExpire(page: Page) {
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.body?.textContent?.includes('מתחבר…')) {
+        document.documentElement.dataset.sawLoading = 'true';
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'כניסת פיתוח' }).click();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  // Let the persister flush the notes to IndexedDB before reloading.
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+    if (!key) throw new Error('no stored session');
+    const session = JSON.parse(localStorage.getItem(key) ?? '{}');
+    session.expires_at = Math.floor(Date.now() / 1000) - 86_400;
+    localStorage.setItem(key, JSON.stringify(session));
+  });
+}
+
+test('an expired token with a hanging refresh still opens on the saved notes', async ({ page }) => {
+  await signInAndExpire(page);
+  await page.route('**/auth/v1/token*', () => new Promise(() => {}));
+  await page.route(`**/localhost:${process.env.E2E_API_PORT ?? '3000'}/**`, async (route) => {
+    await new Promise((r) => setTimeout(r, 30_000));
+    await route.continue().catch(() => undefined);
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible({
+    timeout: 1000,
+  });
+  await expect(page.getByText('מתחבר…')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-saw-loading', 'true');
+});
+
+test('a failed refresh keeps the saved notes and the session', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signInAndExpire(page);
+  await page.route('**/auth/v1/token*', (route) => route.abort());
+  await page.reload();
+  await page.waitForTimeout(30_000);
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'כניסת פיתוח' })).toHaveCount(0);
+  await page.unroute('**/auth/v1/token*');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'כניסת פיתוח' })).toHaveCount(0);
+});

@@ -1,10 +1,10 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/auth-js';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { meKeys, meQueryOptions } from '../../api';
 import { ApiNetworkError, ApiRequestError } from '../../lib/api';
 import { clearCache } from '../../lib/queryPersist';
-import { auth } from '../../lib/supabase';
+import { auth, forgetStoredSession, storedUserId } from '../../lib/supabase';
 import { AuthContext, type AuthState } from './authContext';
 import { clearLastAccess, readLastAccess, saveLastAccess } from './lastAccess';
 
@@ -24,24 +24,43 @@ async function checkAccess(
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>('loading');
-  const [isAdmin, setIsAdmin] = useState(false);
+  // After a reload, a stored session plus its last-access record open the saved notes at once,
+  // without waiting for auth-js (which holds its first event while an expired token refreshes).
+  const [seed] = useState(() => {
+    const id = storedUserId();
+    const last = id === null ? null : readLastAccess(id);
+    return id !== null && last ? { id, isAdmin: last.isAdmin } : null;
+  });
+  const [state, setState] = useState<AuthState>(seed ? 'allowed' : 'loading');
+  const [isAdmin, setIsAdmin] = useState(seed?.isAdmin ?? false);
   const queryClient = useQueryClient();
-  const access = useRef<{ state: AuthState; isAdmin: boolean } | null>(null);
-  const userId = useRef<string | null>(null);
+  const access = useRef<{ state: AuthState; isAdmin: boolean } | null>(
+    seed ? { state: 'allowed', isAdmin: seed.isAdmin } : null,
+  );
+  const userId = useRef<string | null>(seed?.id ?? null);
+
+  // Any way of ending up signed out wipes the cached notes (memory and disk).
+  const signedOut = useCallback(() => {
+    access.current = null;
+    userId.current = null;
+    clearLastAccess();
+    void clearCache(queryClient);
+    setState('signedOut');
+  }, [queryClient]);
 
   useEffect(() => {
     let cancelled = false;
-    // Any way of ending up signed out wipes the cached notes (memory and disk).
-    const signedOut = () => {
-      access.current = null;
-      userId.current = null;
-      clearLastAccess();
-      void clearCache(queryClient);
-      setState('signedOut');
-    };
     const apply = (event: string, session: Session | null) => {
-      if (!session) return signedOut();
+      if (!session) {
+        if (storedUserId() === null) return signedOut();
+        // auth-js removes the stored session before a real sign-out or a rejected token, so a
+        // null with the session still stored is a failed refresh (network, 5xx): keep the copy.
+        console.warn('auth: token refresh did not reach the server; keeping the saved session');
+        access.current ??= { state: 'allowed', isAdmin: false };
+        setIsAdmin(access.current.isAdmin);
+        setState(access.current.state);
+        return;
+      }
       // Another user on this device: the cache and the last access belong to the previous one.
       if (userId.current !== null && userId.current !== session.user.id) {
         access.current = null;
@@ -52,18 +71,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void clearCache(queryClient);
       }
       userId.current = session.user.id;
-      // Loading shows only while access for this user is unknown (first load, sign-in after
-      // sign-out, a different user). Otherwise (token refresh, or auth-js re-emitting
-      // SIGNED_IN on tab refocus) re-check quietly so the screens and typed text stay mounted.
-      // After a reload, the last known access for this user stands in until /me answers.
-      if (access.current === null) {
-        const last = readLastAccess(session.user.id);
-        if (last) {
-          access.current = { state: 'allowed', isAdmin: last.isAdmin };
-          setIsAdmin(last.isAdmin);
-          setState('allowed');
-        }
-      }
+      // Loading shows only while access for this user is unknown (first load without a saved
+      // record, sign-in after sign-out, a different user). Otherwise re-check quietly so the
+      // screens and typed text stay mounted.
       const quiet = access.current !== null;
       if (!quiet) setState('loading');
       // Only a real /me answer is stored; the offline fallback below is not verified.
@@ -105,10 +115,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       data.subscription.unsubscribe();
     };
-  }, [queryClient]);
+  }, [queryClient, signedOut]);
 
   const signOut = async () => {
-    await auth().signOut();
+    const { error } = await auth().signOut();
+    if (error) {
+      // Server unreachable: auth-js leaves the session stored, which would sign in again on reload.
+      forgetStoredSession();
+      signedOut();
+      return;
+    }
     await clearCache(queryClient);
   };
 
