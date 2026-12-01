@@ -52,10 +52,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const apply = (event: string, session: Session | null) => {
       if (!session) {
-        if (storedUserId() === null) return signedOut();
+        const stored = storedUserId();
+        if (stored === null) return signedOut();
+        // Another user's session stored (e.g. another tab): this device's copy is theirs to replace.
+        if (userId.current !== null && userId.current !== stored) return signedOut();
         // auth-js removes the stored session before a real sign-out or a rejected token, so a
         // null with the session still stored is a failed refresh (network, 5xx): keep the copy.
         console.warn('auth: token refresh did not reach the server; keeping the saved session');
+        userId.current ??= stored;
         access.current ??= { state: 'allowed', isAdmin: false };
         setIsAdmin(access.current.isAdmin);
         setState(access.current.state);
