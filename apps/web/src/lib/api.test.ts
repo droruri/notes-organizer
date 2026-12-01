@@ -1,3 +1,4 @@
+import type { ChatRequest } from '@notes/shared';
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/auth-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -111,10 +112,11 @@ describe('withServerWatch', () => {
 });
 
 describe('token refresh that cannot reach Supabase', () => {
+  const chatInput: ChatRequest = { messages: [], today: '2026-10-26', locale: 'he' };
   const calls = {
     json: () => api.notes(),
     blob: () => api.noteAudio('n1'),
-    chat: () => api.chat({ messages: [], today: '2026-10-26' } as never, () => undefined),
+    chat: () => api.chat(chatInput, () => undefined),
   };
 
   it.each(Object.entries(calls))('%s: ApiNetworkError and no fetch', async (_name, call) => {
