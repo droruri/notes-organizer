@@ -1,4 +1,4 @@
-import { hydrate, QueryClient } from '@tanstack/react-query';
+import { dehydrate, hydrate, QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const cleared = vi.hoisted(() => [] as number[]);
@@ -99,5 +99,76 @@ describe('query cache persistence', () => {
     await clearCache(qc);
     expect(store.has('notes-query-cache-v1')).toBe(false);
     expect(qc.getQueryData(['notes'])).toBeUndefined();
+  });
+
+  it('keeps a query whose refetch failed, and saves it as its last good result', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['taxonomy'], { categories: [], tags: [] });
+    qc.setQueryData(['users'], 1);
+    qc.getQueryCache().build(qc, { queryKey: ['settings'] });
+    const tax = qc.getQueryCache().find({ queryKey: ['taxonomy'], exact: true });
+    expect(tax).toBeDefined();
+    if (!tax) return;
+    const updatedAt = tax.state.dataUpdatedAt;
+    await qc
+      .fetchQuery({
+        queryKey: ['taxonomy'],
+        queryFn: () => Promise.reject(new Error('503')),
+        staleTime: 0,
+        retry: false,
+      })
+      .catch(() => {});
+    expect(tax.state.status).toBe('error');
+    const keys = qc
+      .getQueryCache()
+      .getAll()
+      .filter((x) => shouldDehydrateQuery(x))
+      .map((x) => x.queryKey[0]);
+    expect(keys).toEqual(['taxonomy']);
+
+    await persister.persistClient({
+      timestamp: Date.now(),
+      buster: '',
+      clientState: dehydrate(qc, { shouldDehydrateQuery }),
+    });
+    const restored = await persister.restoreClient();
+    const saved = restored?.clientState.queries.find((x) => x.queryKey[0] === 'taxonomy');
+    expect(saved?.state).toMatchObject({
+      status: 'success',
+      error: null,
+      fetchFailureReason: null,
+      fetchFailureCount: 0,
+    });
+    const fresh = new QueryClient();
+    hydrate(fresh, restored?.clientState ?? { mutations: [], queries: [] });
+    const query = fresh.getQueryCache().find({ queryKey: ['taxonomy'], exact: true });
+    expect(query?.state.data).toEqual({ categories: [], tags: [] });
+    expect(query?.state.status).toBe('success');
+    expect(query?.state.dataUpdatedAt).toBe(updatedAt);
+    expect(query?.isStaleByTime(0)).toBe(true);
+  });
+
+  it('round trip keeps taxonomy, settings and workspaces after a failed refetch', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['taxonomy'], { categories: [], tags: [] });
+    qc.setQueryData(['settings'], { noteSort: 'newest' });
+    qc.setQueryData(['workspaces'], []);
+    for (const key of ['taxonomy', 'settings', 'workspaces']) {
+      await qc
+        .fetchQuery({
+          queryKey: [key],
+          queryFn: () => Promise.reject(new Error('503')),
+          staleTime: 0,
+          retry: false,
+        })
+        .catch(() => {});
+    }
+    await persister.persistClient({
+      timestamp: Date.now(),
+      buster: '',
+      clientState: dehydrate(qc, { shouldDehydrateQuery }),
+    });
+    const names = (await persister.restoreClient())?.clientState.queries.map((x) => x.queryKey[0]);
+    expect(names).toEqual(expect.arrayContaining(['taxonomy', 'settings', 'workspaces']));
   });
 });

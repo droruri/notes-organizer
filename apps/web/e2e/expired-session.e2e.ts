@@ -52,3 +52,23 @@ test('a failed refresh keeps the saved notes and the session', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'כניסת פיתוח' })).toHaveCount(0);
 });
+
+test('a failed background refresh keeps the saved categories, so the next open skips the spinner', async ({
+  page,
+}) => {
+  await signInAndExpire(page);
+  const api = `**/localhost:${process.env.E2E_API_PORT ?? '3000'}/**`;
+  // Every refetch fails; the failed state must not erase the saved queries.
+  await page.route(api, (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  await page.waitForTimeout(2500);
+  await page.unroute(api);
+  await page.route(api, () => new Promise(() => {}));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible({
+    timeout: 1000,
+  });
+  await expect(page.getByText('מתחבר…')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-saw-loading', 'true');
+});

@@ -27,7 +27,7 @@ function schemaFor(queryKey: readonly unknown[]): ZodType | undefined {
 }
 
 export const shouldDehydrateQuery = (query: Query) =>
-  query.state.status === 'success' && schemaFor(query.queryKey) !== undefined;
+  query.state.data !== undefined && schemaFor(query.queryKey) !== undefined;
 
 type PersistedQuery = PersistedClient['clientState']['queries'][number];
 
@@ -69,10 +69,30 @@ export function parsePersisted(value: unknown): PersistedClient | undefined {
   };
 }
 
+/** A failed background refetch must not leave an error state on disk: store each query as its last good result. */
+function lastGood(client: PersistedClient): PersistedClient {
+  return {
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries: client.clientState.queries.map((query) => ({
+        ...query,
+        state: {
+          ...query.state,
+          status: 'success',
+          error: null,
+          fetchFailureReason: null,
+          fetchFailureCount: 0,
+        },
+      })),
+    },
+  };
+}
+
 export const persister: Persister = {
   persistClient: async (client) => {
     try {
-      await set(KEY, client);
+      await set(KEY, lastGood(client));
     } catch (err) {
       console.warn('query cache: could not save', err);
     }
