@@ -1,4 +1,4 @@
-import { AuthClient } from '@supabase/auth-js';
+import { AuthClient, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { z } from 'zod';
 
 // Only the Supabase auth client is shipped (not supabase-js); all data goes through lib/api.ts.
@@ -69,7 +69,10 @@ export function auth(): Auth {
   return client;
 }
 
+/** The access token, or null without a session. Throws an auth-js retryable fetch error when the refresh can't reach Supabase. */
 export async function accessToken(): Promise<string | null> {
-  const { data } = await auth().getSession();
+  const { data, error } = await auth().getSession();
+  // The token refresh couldn't reach Supabase: throw so the caller treats it as a network failure.
+  if (isAuthRetryableFetchError(error)) throw error;
   return data.session?.access_token ?? null;
 }

@@ -107,3 +107,28 @@ test('saved notes show offline after a reload, with the waiting section', async 
   await refetch;
   await expect(page.getByText('ממתינים לשליחה (1)')).toBeHidden();
 });
+
+test('saved notes refresh by themselves once the API answers again', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'כניסת פיתוח' }).click();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  await page.waitForTimeout(1500); // let the persister flush
+  const cut = (route: import('@playwright/test').Route) => route.abort('internetdisconnected');
+  const apiOnly = (url: URL) => url.origin !== new URL(page.url()).origin;
+  await page.route(apiOnly, cut);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /אין חיבור|השרת לא עונה/ })
+      .first(),
+  ).toBeVisible();
+  await page.unroute(apiOnly, cut);
+  // No user action: the 30 s offline window ends and the failed queries refetch.
+  await expect(page.getByRole('status').filter({ hasText: /אין חיבור|השרת לא עונה/ })).toHaveCount(
+    0,
+    { timeout: 35_000 },
+  );
+});

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { unique } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -76,4 +77,31 @@ test('a failed background refresh keeps the saved categories, so the next open s
   });
   await expect(page.getByText('מתחבר…')).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-saw-loading', 'true');
+});
+
+test('a note saved while the token cannot refresh is queued, then sent once', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signInAndExpire(page);
+  await page.route('**/auth/v1/token*', (route) => route.abort());
+  let posts = 0;
+  await page.route('**/notes', (route) => {
+    if (route.request().method() === 'POST') posts += 1;
+    return route.continue();
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  const body = unique('expired token note');
+  await page.getByRole('button', { name: 'פתק חדש' }).click();
+  await page.getByRole('textbox', { name: 'טקסט' }).fill(body);
+  await page.getByRole('button', { name: 'הצע סיווג' }).click();
+  await expect(page.getByText('נשמר במכשיר')).toBeVisible({ timeout: 30_000 });
+  expect(posts).toBe(0);
+  // Reachable again: the outbox dialog offers the note and it is sent exactly once.
+  await page.unroute('**/auth/v1/token*');
+  await page.reload();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('dialog').getByText(body).click();
+  await page.getByRole('button', { name: 'שמירה', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(posts).toBe(1);
 });
