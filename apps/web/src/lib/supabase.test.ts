@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { authStorageKey, forgetStoredSession, storedUserId } from './supabase';
+import { AuthApiError, AuthRetryableFetchError } from '@supabase/auth-js';
+import { accessToken, auth, authStorageKey, forgetStoredSession, storedUserId } from './supabase';
 
 describe('authStorageKey', () => {
   it('keeps the key supabase-js used, so signed-in users stay signed in', () => {
@@ -50,5 +51,33 @@ describe('stored session', () => {
       throw new Error('denied');
     });
     expect(() => forgetStoredSession()).not.toThrow();
+  });
+});
+
+describe('accessToken', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://abcdref.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('throws a retryable fetch error', async () => {
+    const err = new AuthRetryableFetchError('offline', 0);
+    vi.spyOn(auth(), 'getSession').mockResolvedValue({ data: { session: null }, error: err });
+    await expect(accessToken()).rejects.toBe(err);
+  });
+
+  it('returns null for another error or a missing session', async () => {
+    const spy = vi.spyOn(auth(), 'getSession');
+    spy.mockResolvedValue({
+      data: { session: null },
+      error: new AuthApiError('bad', 400, 'bad_jwt'),
+    });
+    expect(await accessToken()).toBeNull();
+    spy.mockResolvedValue({ data: { session: null }, error: null });
+    expect(await accessToken()).toBeNull();
   });
 });

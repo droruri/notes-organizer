@@ -41,6 +41,7 @@ import {
   WorkspaceList,
 } from '@notes/shared';
 import { z } from 'zod';
+import { isAuthRetryableFetchError } from '@supabase/auth-js';
 import { accessToken } from './supabase';
 
 // The single typed API client: every call to the API goes through here, and every response is
@@ -65,6 +66,16 @@ export class ApiRequestError extends Error {
 /** The request got no HTTP answer (offline, DNS, CORS): the API is unreachable. */
 export class ApiNetworkError extends Error {}
 
+/** `accessToken()`, with a token refresh that can't reach Supabase typed as `ApiNetworkError`. */
+async function authToken(): Promise<string | null> {
+  try {
+    return await accessToken();
+  } catch (err) {
+    if (isAuthRetryableFetchError(err)) throw new ApiNetworkError(err.message);
+    throw err;
+  }
+}
+
 /** `fetch`, with the `TypeError` it rejects with on a network failure typed as `ApiNetworkError`. */
 async function send(url: string, init?: RequestInit): Promise<Response> {
   try {
@@ -84,7 +95,7 @@ async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const token = path === '/health' ? null : await accessToken();
+  const token = path === '/health' ? null : await authToken();
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   // FormData sets its own multipart content-type (with the boundary).
@@ -130,7 +141,7 @@ function createVoiceNote(
 
 /** Bytes of an authenticated GET (an `<audio>`/`<img>` tag cannot send the bearer token). */
 async function fetchBlob(path: string, mimes: readonly string[]): Promise<Blob> {
-  const token = await accessToken();
+  const token = await authToken();
   const res = await send(`${baseUrl}${path}`, {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
@@ -173,7 +184,7 @@ async function chat(
   onPart: (part: ChatPart) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const token = await accessToken();
+  const token = await authToken();
   const res = await send(`${baseUrl}/chat`, {
     method: 'POST',
     headers: {

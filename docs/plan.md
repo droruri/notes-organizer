@@ -388,6 +388,12 @@ and Re-analyze are the safety net.
   `clientId`, idempotent resend). Probe answers (AI just slow) → keep waiting. Any successful
   query ends the 30 s offline window early (`reportServerReachable`, `QueryCache.onSuccess`).
   While `navigator.onLine` but `useOnline()` is false the banner says the server isn't answering.
+- **Self-healing sync:** when `useOnline()` turns true and the tab is focused, active queries in the
+  error state are refetched (`useRefetchOnReconnect` in `App.tsx`) — at most every 30 s while the
+  server is unreachable, no timer; a hidden tab waits for React Query's refetch-on-focus.
+- **Token refresh offline:** `accessToken()` throws auth-js's retryable fetch error when the refresh
+  can't reach Supabase; `lib/api.ts` maps it to `ApiNetworkError` (no request goes out without a
+  token), so the banner shows and a new note is queued in the outbox.
 - The app shell is precached by `vite-plugin-pwa`. The React Query cache for notes, taxonomy and
   settings is persisted to IndexedDB (`lib/queryPersist.ts`, 7 days), parsed against the shared
   schemas on restore, so the last-synced notes are readable offline after a cold start. The last good result is kept when a refresh fails. Sign-out

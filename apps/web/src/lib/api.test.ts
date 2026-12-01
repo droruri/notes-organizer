@@ -1,6 +1,9 @@
+import type { ChatRequest } from '@notes/shared';
+import { AuthApiError, AuthRetryableFetchError } from '@supabase/auth-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-vi.mock('./supabase', () => ({ accessToken: async () => null }));
+const token = vi.hoisted(() => ({ next: async (): Promise<string | null> => null }));
+vi.mock('./supabase', () => ({ accessToken: () => token.next() }));
 
 import {
   api,
@@ -10,6 +13,10 @@ import {
   SLOW_SAVE_MS,
   withServerWatch,
 } from './api';
+
+beforeEach(() => {
+  token.next = async () => null;
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -101,5 +108,42 @@ describe('withServerWatch', () => {
   it('passes a real ApiRequestError through unchanged', async () => {
     const err = new ApiRequestError(500, undefined, 'boom');
     await expect(withServerWatch(() => Promise.reject(err))).rejects.toBe(err);
+  });
+});
+
+describe('token refresh that cannot reach Supabase', () => {
+  const chatInput: ChatRequest = { messages: [], today: '2026-10-26', locale: 'he' };
+  const calls = {
+    json: () => api.notes(),
+    blob: () => api.noteAudio('n1'),
+    chat: () => api.chat(chatInput, () => undefined),
+  };
+
+  it.each(Object.entries(calls))('%s: ApiNetworkError and no fetch', async (_name, call) => {
+    const err = new AuthRetryableFetchError('offline', 0);
+    token.next = async () => {
+      throw err;
+    };
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(call()).rejects.toBeInstanceOf(ApiNetworkError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('lets any other auth error through untouched', async () => {
+    const err = new AuthApiError('bad', 400, 'bad_jwt');
+    token.next = async () => {
+      throw err;
+    };
+    vi.stubGlobal('fetch', vi.fn());
+    const got = await api.notes().catch((e: unknown) => e);
+    expect(got).toBe(err);
+  });
+
+  it('sends the request without a token when there is no session', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(api.notes()).rejects.toBeInstanceOf(ApiRequestError);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
