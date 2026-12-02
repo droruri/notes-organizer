@@ -605,7 +605,13 @@ export function NotesScreen({
       return screen(<Navigate to={ROUTES.notes} replace />);
     } else if (!taxonomyReady) {
       // The pickers would offer no categories, and saving would drop the note's own.
-      editor = <Loading label={t('notes.loading')} />;
+      editor = taxonomy.isError ? (
+        <p role="alert" className="notice notice-danger">
+          {t('notes.error')}
+        </p>
+      ) : (
+        <Loading label={t('notes.loading')} />
+      );
     } else {
       editor = (
         <Suspense fallback={<Loading label={t('notes.loading')} />}>

@@ -57,14 +57,36 @@ test('a reload shows the saved notes while the saved categories are missing and 
           const read = store.get('notes-query-cache-v1');
           read.onerror = () => reject(read.error);
           read.onsuccess = () => {
-            const saved = read.result as { clientState: { queries: { queryKey: unknown[] }[] } };
-            const before = saved.clientState.queries.length;
-            saved.clientState.queries = saved.clientState.queries.filter(
-              (q) => q.queryKey[0] !== 'taxonomy',
+            const saved: unknown = read.result;
+            const state =
+              typeof saved === 'object' && saved !== null && 'clientState' in saved
+                ? saved.clientState
+                : null;
+            const queries =
+              typeof state === 'object' &&
+              state !== null &&
+              'queries' in state &&
+              Array.isArray(state.queries)
+                ? state.queries
+                : null;
+            if (!state || !queries) {
+              resolve(false);
+              return;
+            }
+            const kept = queries.filter(
+              (q: unknown) =>
+                !(
+                  typeof q === 'object' &&
+                  q !== null &&
+                  'queryKey' in q &&
+                  Array.isArray(q.queryKey) &&
+                  q.queryKey[0] === 'taxonomy'
+                ),
             );
+            Object.assign(state, { queries: kept });
             const write = store.put(saved, 'notes-query-cache-v1');
             write.onerror = () => reject(write.error);
-            write.onsuccess = () => resolve(saved.clientState.queries.length < before);
+            write.onsuccess = () => resolve(kept.length < queries.length);
           };
         };
       }),
