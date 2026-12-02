@@ -12,6 +12,7 @@ import {
   type NoteFilter,
   type NoteStatus,
   DEFAULT_NOTE_FORM,
+  type Taxonomy,
   type Workspace,
   suggestionOf,
 } from '@notes/shared';
@@ -90,6 +91,9 @@ const ChatPanel = lazy(() => loadChat().then((m) => ({ default: m.ChatPanel })))
 const ImportDialog = lazy(() =>
   import('../import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
 );
+
+/** Stands in for the categories until they load, so the saved notes show without waiting for them. */
+const EMPTY_TAXONOMY: Taxonomy = { categories: [] };
 
 const QUICK_ICONS: Record<QuickAction, { icon: 'layers' | 'mic' | 'upload' }> = {
   workspaces: { icon: 'layers' },
@@ -521,8 +525,8 @@ export function NotesScreen({
     </>
   );
 
-  if (!notes.data || !taxonomy.data) {
-    if (notes.isError || taxonomy.isError || !online) {
+  if (!notes.data) {
+    if (notes.isError || !online) {
       return screen(
         <Panes
           detail={composeForm}
@@ -560,6 +564,10 @@ export function NotesScreen({
     );
   }
 
+  // The saved notes show before the categories do: an empty taxonomy stands in until they arrive.
+  const taxonomyReady = taxonomy.data !== undefined;
+  const taxonomyData = taxonomy.data ?? EMPTY_TAXONOMY;
+
   let editor: ReactNode = null;
   if (viewId !== undefined) {
     const viewed = notes.data.find((n) => n.id === viewId);
@@ -569,7 +577,7 @@ export function NotesScreen({
       <NoteView
         key={viewed.id}
         note={viewed}
-        taxonomy={taxonomy.data}
+        taxonomy={taxonomyData}
         onBack={goBack}
         onEdit={() => open(editPath(viewed.id))}
         onToggleItem={(note, index) =>
@@ -595,6 +603,9 @@ export function NotesScreen({
     if ((parsed && !parsed.success) || !note) {
       // A bad or missing note is a redirect guard, not a mode: skip the list so it never flashes.
       return screen(<Navigate to={ROUTES.notes} replace />);
+    } else if (!taxonomyReady) {
+      // The pickers would offer no categories, and saving would drop the note's own.
+      editor = <Loading label={t('notes.loading')} />;
     } else {
       editor = (
         <Suspense fallback={<Loading label={t('notes.loading')} />}>
@@ -602,7 +613,7 @@ export function NotesScreen({
             key={note.id}
             note={note}
             suggestion={parsed?.success ? parsed.data.suggestion : suggestionOf(note)}
-            taxonomy={taxonomy.data}
+            taxonomy={taxonomyData}
             busy={submit.isPending}
             failed={submit.isError || remove.isError}
             onSubmit={(edit) => saveEdit(note.id, edit)}
@@ -645,20 +656,20 @@ export function NotesScreen({
       detail={composeForm || editor || chatPanel}
       list={
         <section className="flex flex-col gap-5">
-          {online && !outboxDismissed && outbox.length > 0 && (
+          {online && taxonomyReady && !outboxDismissed && outbox.length > 0 && (
             <Suspense fallback={null}>
               <OutboxDialog
                 entries={outbox}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 onSend={sendQueued}
                 onClose={() => setOutboxDismissed(true)}
               />
             </Suspense>
           )}
-          {importing && (
+          {importing && taxonomyReady && (
             <Suspense fallback={<Loading label={t('import.loading')} />}>
               <ImportDialog
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 workspaces={workspaces.data ?? []}
                 currentWorkspaceId={workspace?.id}
                 today={today}
@@ -745,7 +756,8 @@ export function NotesScreen({
               <NoteFilters
                 filter={filter}
                 onChange={setFilter}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
+                taxonomyReady={taxonomyReady}
                 allWorkspaces={acrossWorkspaces}
                 sheetOpen={filtersOpen}
                 onSheetOpenChange={setFiltersOpen}
@@ -824,7 +836,7 @@ export function NotesScreen({
           {showContinue && (
             <ContinueRow
               notes={inWorkspace}
-              taxonomy={taxonomy.data}
+              taxonomy={taxonomyData}
               today={today}
               onOpen={(note) => {
                 clearErrors();
@@ -839,7 +851,7 @@ export function NotesScreen({
                 lang={locale}
                 onAllNotes={() => void navigate({ pathname: ROUTES.notes })}
                 workspaceNames={workspaceNames}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 today={today}
                 selectedId={openId}
                 onOpen={onOpenNote}
@@ -854,7 +866,7 @@ export function NotesScreen({
                 notes={visible}
                 filtered={inWorkspace.length > 0}
                 workspaceNames={workspaceNames}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 today={today}
                 selectedId={openId}
                 foldDone={filter.text === '' && filter.statuses.length === 0}

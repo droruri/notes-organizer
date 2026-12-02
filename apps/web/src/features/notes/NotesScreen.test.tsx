@@ -139,6 +139,77 @@ describe('NotesScreen opened from a tag', () => {
   });
 });
 
+describe('NotesScreen with the categories missing', () => {
+  const work: Taxonomy = {
+    categories: [
+      {
+        id: C,
+        name: 'work',
+        deleted: false,
+        importance: null,
+        color: 'slate' as const,
+        pinned: false,
+        tags: [],
+      },
+    ],
+  };
+  const setup = () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    vi.spyOn(api, 'settings').mockResolvedValue({
+      noteSort: 'newest',
+      noteForm: DEFAULT_NOTE_FORM,
+      quickActions: ['record'],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <NotesScreen />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+
+  it('shows the notes while the taxonomy is pending, then fills in the category chips', async () => {
+    vi.spyOn(api, 'notes').mockResolvedValue([{ ...note(1, 'saved note', []), categoryIds: [C] }]);
+    let resolveTaxonomy: (t: Taxonomy) => void = () => {};
+    vi.spyOn(api, 'taxonomy').mockReturnValue(
+      new Promise<Taxonomy>((resolve) => {
+        resolveTaxonomy = resolve;
+      }),
+    );
+    setup();
+    await screen.findByText('saved note');
+    expect(screen.queryByText('Checking the server…')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Categories' })).toBeNull();
+    // The filters sheet hides the category and tag pickers instead of offering none.
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    await screen.findByText('Filters and sort');
+    expect(screen.queryByText('Categories')).toBeNull();
+    expect(screen.getByText('Status')).toBeTruthy();
+    resolveTaxonomy(work);
+    await screen.findByText('Categories');
+    expect(screen.getByRole('button', { name: 'work' })).toBeTruthy();
+  });
+
+  it('keeps the notes when the taxonomy request fails', async () => {
+    vi.spyOn(api, 'notes').mockResolvedValue([note(1, 'saved note', [])]);
+    vi.spyOn(api, 'taxonomy').mockRejectedValue(new Error('down'));
+    setup();
+    await screen.findByText('saved note');
+    await waitFor(() => expect(api.taxonomy).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('saved note')).toBeTruthy();
+  });
+
+  it('still shows the loader when there are no saved notes either', () => {
+    vi.spyOn(api, 'notes').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(api, 'taxonomy').mockReturnValue(new Promise(() => {}));
+    setup();
+    screen.getByText('Checking the server…');
+  });
+});
+
 describe('NotesScreen modes from the URL', () => {
   const setup = (entry: string | { pathname: string; state: unknown }) => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
