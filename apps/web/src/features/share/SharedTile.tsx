@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { formatSize } from '../attachments/formatSize';
@@ -15,13 +15,23 @@ export function SharedTile({
 }) {
   const { t } = useTranslation();
   const isImage = file.type.startsWith('image/');
-  const url = useMemo(() => (isImage ? URL.createObjectURL(file) : null), [file, isImage]);
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
+  // Create and revoke the object URL in one effect (same pattern as offline/AudioPreview), so
+  // StrictMode's simulated unmount revokes only the URL it made and the remount makes a new one.
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isImage) return;
+    let made: string | null = null;
+    let live = true;
+    void Promise.resolve(file).then(() => {
+      if (!live) return;
+      made = URL.createObjectURL(file);
+      setUrl(made);
+    });
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [file, isImage]);
   return (
     <li className="flex w-18 shrink-0 flex-col gap-1">
       <div

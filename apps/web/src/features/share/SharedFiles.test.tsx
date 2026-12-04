@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { i18n } from '../../lib/i18n';
 import { ComposeForm } from '../notes/ComposeForm';
@@ -18,10 +18,11 @@ const huge = new File(['x'], 'big.pdf', { type: 'application/pdf' });
 Object.defineProperty(huge, 'size', { value: 11 * 1024 * 1024 });
 
 describe('SharedFiles', () => {
-  it('shows a tile per file, a thumbnail for images, and flags invalid ones', () => {
+  it('shows a tile per file, a thumbnail for images, and flags invalid ones', async () => {
     render(<SharedFiles files={[png, pdf, exe, huge]} onRemove={() => {}} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
-    expect(document.querySelector('img')).toBeTruthy();
+    // The thumbnail's object URL is created in an effect, so it appears after the first render.
+    await waitFor(() => expect(document.querySelector('img')).toBeTruthy());
     expect(screen.getByText('Unsupported file type')).toBeTruthy();
     expect(screen.getByText('Larger than 10MB')).toBeTruthy();
     expect(screen.getByText('2 files will be saved with the note')).toBeTruthy();
