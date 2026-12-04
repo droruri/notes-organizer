@@ -102,3 +102,44 @@ scripts/web-bundle-report.sh --no-build --check  # check the existing dist
 3. In the same PR, say why the growth is worth it. Reviewers see the budget diff.
 
 Lowering a budget after a size win works the same way.
+
+## Interaction timings
+
+`apps/web/e2e/perf.e2e.ts` times what a user feels, on about 300 notes. It tops the dev user's
+notes up to 300 through the API (re-runnable, creates only what is missing), then measures in the
+page with `performance.now()`, event timestamps and a `PerformanceObserver`. Every number is
+printed (`perf <name>: N ms`) and added to the test annotations, so CI logs show it. The spec
+asserts only ceilings of about 3× the baseline, so slow runners do not flake.
+
+Re-run:
+
+```sh
+pnpm --filter @notes/web e2e perf.e2e.ts --project chromium
+```
+
+### Baseline
+
+- Date: 2026-12-04, commit `de20568` plus this spec
+- Machine: Apple M4 Pro, macOS (Darwin 25.6.0); Desktop Chrome via Playwright, dev server
+- Viewport: 1280×800; CPU throttling: none; network: local API
+- 3 consecutive runs, median shown
+
+| interaction                                           | baseline | ceiling |
+| ----------------------------------------------------- | -------- | ------- |
+| notes list: navigation → first note card              | ~345 ms  | 1100 ms |
+| notes list: LCP                                       | ~330 ms  | 1000 ms |
+| search: first of 10 keystrokes → 1 matching card      | ~260 ms  | 800 ms  |
+| open a note → detail pane shows its text              | ~35 ms   | 120 ms  |
+| open add-note → text field focusable                  | ~35 ms   | 120 ms  |
+
+Run 1 / 2 / 3, first card: 356 / 329 / 347 ms; LCP: 348 / 300 / 328 ms; search: 255 / 261 / 261 ms;
+open: 35 / 35 / 34 ms; add: 36 / 34 / 34 ms. The search time includes typing at 20 ms per key
+(about 200 ms), so the settle time after the last key is the remainder.
+
+### Profiler recipe: `NotesScreen` renders while typing in search
+
+1. `pnpm dev`, sign in with the dev button, and make sure the list has ~300 notes (run the spec once).
+2. Open React DevTools → Profiler → settings → tick "Record why each component rendered".
+3. Press record, type 10 characters in the list search, stop.
+4. In the flamegraph, select `NotesScreen` and read "Rendered N times" for the commit list;
+   the ranked view shows what each commit cost. Note N and the longest commit in the PR.
