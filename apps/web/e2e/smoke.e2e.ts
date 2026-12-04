@@ -46,6 +46,35 @@ test('a stashed POST share survives a reload while signed out and prefills after
   await expect(page.getByRole('textbox', { name: 'טקסט' })).toHaveCount(0);
 });
 
+test('a stashed share with a PNG shows a tile in compose and attaches to the saved note', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const cache = await caches.open('share-inbox');
+    const meta = {
+      title: '',
+      text: 'with a picture',
+      url: '',
+      files: [{ key: '/share-inbox/file/0', name: 'shot.png', type: 'image/png', size: 68 }],
+    };
+    await cache.put('/share-inbox/meta', new Response(JSON.stringify(meta)));
+    const png = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      ),
+      (c) => c.charCodeAt(0),
+    );
+    await cache.put('/share-inbox/file/0', new Response(new Blob([png], { type: 'image/png' })));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'כניסת פיתוח' }).click();
+  await expect(page.getByRole('button', { name: 'הסרת shot.png' })).toBeVisible();
+  await page.getByRole('button', { name: 'הצע סיווג' }).first().click();
+  await expect(page.getByRole('list', { name: 'קבצים מצורפים' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'פתיחת shot.png' })).toBeVisible();
+});
+
 test('reloading offline with a stored session opens the app, not sign-in', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'כניסת פיתוח' }).click();

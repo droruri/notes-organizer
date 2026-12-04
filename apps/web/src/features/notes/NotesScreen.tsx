@@ -57,6 +57,7 @@ import {
   type OutboxEntry,
 } from '../offline/outbox';
 import { reportNetworkFailure, useOnline } from '../offline/useOnline';
+import { checkSharedFiles } from '../share/checkSharedFiles';
 import { clearShare, readShare } from '../share/shareTarget';
 import { ROUTES, editPath, notePath, useGoBack } from '../shell/routes';
 import { Loading } from '../../ui/Loading';
@@ -155,12 +156,16 @@ export function NotesScreen({
   const autoRecord = z.object({ record: z.literal(true) }).safeParse(state).success;
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
+  const [sharedFiles, setSharedFiles] = useState<File[]>([]);
+  // Valid shared files handed to the editor of the note just created, in memory.
+  const [handoff, setHandoff] = useState<{ noteId: string; files: File[] } | null>(null);
   // A share from another app (kept across sign-in) opens the add-note editor with the shared text.
   // The stash stays until the note is created, compose is cancelled, or the user signs out.
   useEffect(() => {
     let live = true;
     void readShare().then((share) => {
       if (!live || !share) return;
+      if (share.files.length > 0) setSharedFiles(share.files);
       if (share.text !== undefined) setText((current) => current || (share.text ?? ''));
       if (pathname !== ROUTES.compose) open(ROUTES.compose, true);
     });
@@ -250,6 +255,10 @@ export function NotesScreen({
   /** The draft is ready: review it. From compose it replaces the page, so back returns to the list. */
   const onDraft = async (draft: NoteCreated, fromCompose = true) => {
     clearErrors();
+    const problems = checkSharedFiles(sharedFiles);
+    const files = sharedFiles.filter((_, i) => problems[i] === null);
+    setHandoff(files.length > 0 ? { noteId: draft.note.id, files } : null);
+    setSharedFiles([]);
     void clearShare();
     open(ROUTES.review, fromCompose, draft);
   };
@@ -432,6 +441,8 @@ export function NotesScreen({
       voiceFailed={createVoice.isError}
       saveFailed={saveFailed}
       autoRecord={autoRecord}
+      files={sharedFiles}
+      onRemoveFile={(f) => setSharedFiles((cur) => cur.filter((x) => x !== f))}
       onSuggest={() => {
         if (online) sendNote(text, title, crypto.randomUUID());
         else void saveOffline(text, undefined, undefined, title);
@@ -443,6 +454,7 @@ export function NotesScreen({
       }
       onCancel={() => {
         void clearShare();
+        setSharedFiles([]);
         goBack();
       }}
     />
@@ -645,6 +657,7 @@ export function NotesScreen({
             onDelete={() => removeNote(note.id)}
             today={localToday()}
             attachable
+            initialFiles={handoff?.noteId === note.id ? handoff.files : undefined}
             workspaces={workspaces.data}
           />
         </Suspense>
