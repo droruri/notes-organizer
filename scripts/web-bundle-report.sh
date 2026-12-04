@@ -21,7 +21,7 @@ done
 
 if [ "$BUILD" = 1 ]; then
   if command -v pnpm >/dev/null 2>&1; then PNPM=pnpm; else PNPM="npx pnpm"; fi
-  $PNPM --filter @notes/web build >&2 || { echo "web-bundle-report: build failed" >&2; exit 1; }
+  $PNPM --filter "@notes/web" build >&2 || { echo "web-bundle-report: build failed" >&2; exit 1; }
 fi
 
 DIR="apps/web/dist/assets"
@@ -58,7 +58,7 @@ printf '%s\n' "$rows" | awk -F '\t' -v tol="$TOL" -v budget="$BUDGET" '
       limit[f[1]] = f[2]
     }
   }
-  { g += $1; size[$3] = $1 }
+  { g += $1; size[$3] += $1 }
   END {
     size["TOTAL"] = g
     bad = 0

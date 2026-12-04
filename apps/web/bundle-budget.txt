@@ -18,5 +18,5 @@ OutboxDialog.js 1156
 rolldown-runtime.js 460
 useExit.js 432
 Segmented.js 325
-TOTAL 241589
 Loading.js 252
+TOTAL 241589
