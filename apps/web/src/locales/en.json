@@ -264,6 +264,13 @@
     "reader": "Reader view",
     "original": "Open original"
   },
+  "views": { "label": "View", "list": "List", "board": "Board" },
+  "board": {
+    "column_one": "{{status}} ({{count}})",
+    "column_other": "{{status}} ({{count}})",
+    "empty": "No tasks yet. A note with a status shows up here.",
+    "emptyColumn": "Nothing here."
+  },
   "today": {
     "title": "Today",
     "overdue": "Overdue",

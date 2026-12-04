@@ -26,4 +26,16 @@ describe('Panes', () => {
     expect(screen.getByText('L').getAttribute('data-slot')).toBe('list');
     expect(container.querySelector('[data-slot="detail"]')).toBeNull();
   });
+
+  it('spans the list across the area when wide and no detail is open', () => {
+    const { container } = render(<Panes list="L" placeholder="P" wide />);
+    expect(root(container)?.className).toContain('lg:grid-cols-1!');
+    expect(screen.queryByText('P')).toBeNull();
+  });
+
+  it('is unchanged when wide but a detail is open', () => {
+    const { container } = render(<Panes list="L" detail="D" wide />);
+    expect(root(container)?.className ?? '').not.toContain('grid-cols-1');
+    screen.getByText('D');
+  });
 });

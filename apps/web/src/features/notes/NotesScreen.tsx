@@ -77,6 +77,7 @@ import { rankCategories } from './categoryRank';
 import { toggleItem } from './checklist';
 import { NotesToasts, type NotesToastsHandle } from './NotesToasts';
 import { NoteList } from './NoteList';
+import { BoardList } from './BoardList';
 import { Density, setDensity, useDensity } from './density';
 import { Segmented } from '../../ui/Segmented';
 import { recordOpen } from './recent';
@@ -137,7 +138,11 @@ export function NotesScreen({
   const [titleSentinel, titleCollapsed] = useScrolledPast<HTMLDivElement>();
   const { pathname, search, state } = useLocation();
   // The URL is untrusted: only exactly `view=today` switches the list to the Today view.
-  const todayMode = useSearchParams()[0].get('view') === 'today';
+  const [searchParams] = useSearchParams();
+  const viewParam = searchParams.get('view');
+  const view = viewParam === 'today' || viewParam === 'board' ? viewParam : 'list';
+  const todayMode = view === 'today';
+  const boardMode = view === 'board';
   const density = useDensity();
   const chatOpen = pathname === ROUTES.chat;
   const importing = pathname === ROUTES.import;
@@ -682,12 +687,13 @@ export function NotesScreen({
   const showAllWorkspaces = (workspaces.data?.length ?? 0) > 1;
   const shownCount = groups ? todayCount(groups) : visible.length;
   const showContinue =
-    !todayMode &&
+    view === 'list' &&
     filter.text === '' &&
     sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
   const locale = apiLocale(i18n.language);
   return screen(
     <Panes
+      wide={boardMode}
       placeholder={pickPlaceholder}
       detail={composeForm || editor || chatPanel}
       list={
@@ -869,6 +875,21 @@ export function NotesScreen({
               onOpenAll={() => setFiltersOpen(true)}
             />
           )}
+          {!todayMode && (
+            <Segmented
+              label={t('views.label')}
+              options={['list', 'board'] as const}
+              value={view}
+              labelOf={(o) => t(`views.${o ?? 'list'}`)}
+              onChange={(next) => {
+                const params = new URLSearchParams(search);
+                if (next === 'board') params.set('view', 'board');
+                else params.delete('view');
+                const qs = params.toString();
+                void navigate({ pathname, search: qs ? `?${qs}` : '' }, { replace: true });
+              }}
+            />
+          )}
           {saveSort.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
           {editWorkspace.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
           {waiting}
@@ -889,6 +910,20 @@ export function NotesScreen({
                 groups={groups}
                 lang={locale}
                 onAllNotes={() => void navigate({ pathname: ROUTES.notes })}
+                workspaceNames={workspaceNames}
+                taxonomy={taxonomyData}
+                today={today}
+                selectedId={openId}
+                onOpen={onOpenNote}
+                onStatus={onStatusNote}
+                onSnooze={onSnoozeNote}
+                onToggleItem={onToggleNoteItem}
+                hiddenStatuses={hiddenStatuses}
+                statusPendingId={pendingId}
+              />
+            ) : boardMode ? (
+              <BoardList
+                visible={visible}
                 workspaceNames={workspaceNames}
                 taxonomy={taxonomyData}
                 today={today}
