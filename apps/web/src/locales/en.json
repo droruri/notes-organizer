@@ -238,6 +238,7 @@
     "view": "Open {{name}}",
     "list": "Attachments",
     "downloadFailed": "Could not download the file.",
+    "retry": "Try again",
     "errors": {
       "attachment_too_large": "The file is larger than 10 MB.",
       "unsupported_type": "This file type is not supported.",
@@ -424,11 +425,22 @@
     "show": "Show them",
     "dismiss": "Dismiss"
   },
+  "share": {
+    "header_one": "1 file will be saved with the note",
+    "header_other": "{{count}} files will be saved with the note",
+    "list": "Shared files",
+    "remove": "Remove {{name}}",
+    "unsupported": "Unsupported file type",
+    "tooLarge": "Larger than 10MB",
+    "overCount": "Over 20 files"
+  },
   "offline": {
+    "filesNeedConnection": "Saving files needs a connection.",
     "checklistDisabled": "Ticking items needs a connection.",
     "pending": "Waiting to be sent ({{count}})",
     "noData": "You're offline — you can still add a note and it will be sent when you're back online.",
     "banner": "You're offline. New notes are saved on this device.",
+    "serverBanner": "The server isn't answering right now. New notes are saved on this device and sent when it answers.",
     "saved": "Saved on this device. It will be sent when you're back online.",
     "saveFailed": "Could not save on this device.",
     "dialogTitle": "Notes waiting to be sent",
@@ -487,5 +499,15 @@
     "notConfigured": "Notifications are not set up on this server.",
     "error": "Could not update notifications. Try again.",
     "hourOption": "{{hour}}:00"
+  },
+  "sync": {
+    "syncing": "Syncing…",
+    "slow": "Server is slow · showing your saved copy from {{time}}",
+    "slowNoTime": "Server is slow · showing your saved copy",
+    "updated_one": "Updated · 1 change",
+    "updated_other": "Updated · {{count}} changes",
+    "upToDate": "Up to date",
+    "failed": "Couldn't refresh ·",
+    "retry": "Retry"
   }
 }

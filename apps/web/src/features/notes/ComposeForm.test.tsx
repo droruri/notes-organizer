@@ -23,6 +23,8 @@ const baseProps = {
   voiceFailed: false,
   saveFailed: false,
   autoRecord: false,
+  files: [] as File[],
+  onRemoveFile: vi.fn(),
   onSuggest: vi.fn(),
   onVoice: vi.fn(),
   onCancel: vi.fn(),

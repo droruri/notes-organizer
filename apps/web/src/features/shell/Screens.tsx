@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router';
 import { useNotes, useWorkspaces } from '../../api';
 import { useAuth } from '../auth/authContext';
-import { localToday } from '../notes/formatDate';
+import { localToday } from '../../lib/i18n';
+import { SyncPill } from '../offline/SyncPill';
 import { NotesScreen } from '../notes/NotesScreen';
 import { dueNowCount, todayGroups } from '../notes/todayGroups';
 import { Loading } from '../../ui/Loading';
@@ -73,6 +74,7 @@ export function Screens() {
   };
   return (
     <>
+      <SyncPill />
       <TabBar onPick={pick} dueCount={dueCount} />
       <Sidebar
         workspaces={workspaces.data ?? []}

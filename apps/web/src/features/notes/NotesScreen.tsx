@@ -12,6 +12,7 @@ import {
   type NoteFilter,
   type NoteStatus,
   DEFAULT_NOTE_FORM,
+  type Taxonomy,
   type Workspace,
   suggestionOf,
 } from '@notes/shared';
@@ -48,6 +49,7 @@ import {
   useWorkspaces,
 } from '../../api';
 import { ApiNetworkError } from '../../lib/api';
+import { apiLocale, localToday } from '../../lib/i18n';
 import {
   addToOutbox,
   readOutbox,
@@ -56,14 +58,14 @@ import {
   type OutboxEntry,
 } from '../offline/outbox';
 import { reportNetworkFailure, useOnline } from '../offline/useOnline';
-import { clearSharedNote, peekSharedNote } from '../share/shareTarget';
+import { checkSharedFiles } from '../share/checkSharedFiles';
+import { clearShare, readShare } from '../share/shareTarget';
 import { ROUTES, editPath, notePath, useGoBack } from '../shell/routes';
 import { Loading } from '../../ui/Loading';
 import { Icon } from '../../ui/Icon';
 import { Panes } from '../../ui/Panes';
 import { useScrolledPast } from '../../ui/useScrolledPast';
 import { pushWithTransition, useViewTransitionCommit } from '../../ui/viewTransition';
-import { localToday } from './formatDate';
 import { loadEditor } from './loadEditor';
 import { NoteView } from './NoteView';
 import { NoteFilters } from './NoteFilters';
@@ -79,6 +81,7 @@ import { recordOpen } from './recent';
 import { ComposeForm } from './ComposeForm';
 import { useEscape } from '../../ui/useEscape';
 import { shouldCloseOnEscape, useNoteShortcuts } from './useNoteShortcuts';
+import { Notice } from '../../ui/Notice';
 
 // The editor, outbox, chat and import open only on request, so they load in their own chunks.
 // Hovering or focusing a note (or the chat button) starts that download early.
@@ -91,6 +94,9 @@ const ChatPanel = lazy(() => loadChat().then((m) => ({ default: m.ChatPanel })))
 const ImportDialog = lazy(() =>
   import('../import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
 );
+
+/** Stands in for the categories until they load, so the saved notes show without waiting for them. */
+const EMPTY_TAXONOMY: Taxonomy = { categories: [] };
 
 const QUICK_ICONS: Record<QuickAction, { icon: 'layers' | 'mic' | 'upload' }> = {
   workspaces: { icon: 'layers' },
@@ -122,9 +128,6 @@ export function NotesScreen({
   onWorkspaces?: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  // A share from another app opens the add-note editor with the shared text.
-  const [shared] = useState(peekSharedNote);
-  useEffect(clearSharedNote, []);
   const navigate = useNavigate();
   const goBack = useGoBack();
   const [titleSentinel, titleCollapsed] = useScrolledPast<HTMLDivElement>();
@@ -150,8 +153,27 @@ export function NotesScreen({
   };
   // History state is untrusted: only a well-formed `{ record: true }` auto-starts the recorder.
   const autoRecord = z.object({ record: z.literal(true) }).safeParse(state).success;
-  const [text, setText] = useState(shared ?? '');
+  const [text, setText] = useState('');
   const [title, setTitle] = useState('');
+  const [sharedFiles, setSharedFiles] = useState<File[]>([]);
+  // Valid shared files handed to the editor of the note just created, in memory.
+  const [handoff, setHandoff] = useState<{ noteId: string; files: File[] } | null>(null);
+  // A share from another app (kept across sign-in) opens the add-note editor with the shared text.
+  // The stash stays until the note is created, compose is cancelled, or the user signs out.
+  useEffect(() => {
+    let live = true;
+    void readShare().then((share) => {
+      if (!live || !share) return;
+      if (share.files.length > 0) setSharedFiles(share.files);
+      if (share.text !== undefined) setText((current) => current || (share.text ?? ''));
+      if (pathname !== ROUTES.compose) open(ROUTES.compose, true);
+    });
+    return () => {
+      live = false;
+    };
+    // Once per mount: the pending share is read when the screen first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const notes = useNotes();
   const taxonomy = useTaxonomy();
   const settings = useSettings();
@@ -199,7 +221,7 @@ export function NotesScreen({
     setSmartNotice(null);
     setSmartPending(true);
     smartMutation.mutate(
-      { text, today: localToday(), locale: i18n.language === 'en' ? 'en' : 'he' },
+      { text, today: localToday(), locale: apiLocale(i18n.language) },
       {
         onSuccess: (res) => {
           setFilter(res.filter);
@@ -227,11 +249,16 @@ export function NotesScreen({
     clientId,
     ...(workspaceId ? { workspaceId } : {}),
     today: localToday(),
-    locale: i18n.language === 'en' ? ('en' as const) : ('he' as const),
+    locale: apiLocale(i18n.language),
   });
   /** The draft is ready: review it. From compose it replaces the page, so back returns to the list. */
   const onDraft = async (draft: NoteCreated, fromCompose = true) => {
     clearErrors();
+    const problems = checkSharedFiles(sharedFiles);
+    const files = sharedFiles.filter((_, i) => problems[i] === null);
+    setHandoff(files.length > 0 ? { noteId: draft.note.id, files } : null);
+    setSharedFiles([]);
+    void clearShare();
     open(ROUTES.review, fromCompose, draft);
   };
   const online = useOnline();
@@ -272,6 +299,7 @@ export function NotesScreen({
     setOutbox(readOutbox());
     toasts.current?.showOffline(ok ? 'saved' : 'failed');
     if (ok) {
+      void clearShare();
       setText('');
       setTitle('');
       goBack();
@@ -412,6 +440,8 @@ export function NotesScreen({
       voiceFailed={createVoice.isError}
       saveFailed={saveFailed}
       autoRecord={autoRecord}
+      files={sharedFiles}
+      onRemoveFile={(f) => setSharedFiles((cur) => cur.filter((x) => x !== f))}
       onSuggest={() => {
         if (online) sendNote(text, title, crypto.randomUUID());
         else void saveOffline(text, undefined, undefined, title);
@@ -421,7 +451,11 @@ export function NotesScreen({
           ? sendVoice(audio, title, crypto.randomUUID())
           : void saveOffline('', audio, undefined, title)
       }
-      onCancel={goBack}
+      onCancel={() => {
+        void clearShare();
+        setSharedFiles([]);
+        goBack();
+      }}
     />
   );
   const pickPlaceholder = (
@@ -519,21 +553,17 @@ export function NotesScreen({
     </>
   );
 
-  if (!notes.data || !taxonomy.data) {
-    if (notes.isError || taxonomy.isError || !online) {
+  if (!notes.data) {
+    if (notes.isError || !online) {
       return screen(
         <Panes
           detail={composeForm}
           list={
             <section className="flex flex-col items-start gap-4">
               {online ? (
-                <p role="alert" className="notice notice-danger">
-                  {t('notes.error')}
-                </p>
+                <Notice tone="danger">{t('notes.error')}</Notice>
               ) : (
-                <p role="status" className="notice notice-info">
-                  {t('offline.noData')}
-                </p>
+                <Notice tone="info">{t('offline.noData')}</Notice>
               )}
               <button
                 type="button"
@@ -558,6 +588,10 @@ export function NotesScreen({
     );
   }
 
+  // The saved notes show before the categories do: an empty taxonomy stands in until they arrive.
+  const taxonomyReady = taxonomy.data !== undefined;
+  const taxonomyData = taxonomy.data ?? EMPTY_TAXONOMY;
+
   let editor: ReactNode = null;
   if (viewId !== undefined) {
     const viewed = notes.data.find((n) => n.id === viewId);
@@ -567,7 +601,7 @@ export function NotesScreen({
       <NoteView
         key={viewed.id}
         note={viewed}
-        taxonomy={taxonomy.data}
+        taxonomy={taxonomyData}
         onBack={goBack}
         onEdit={() => open(editPath(viewed.id))}
         onToggleItem={(note, index) =>
@@ -593,6 +627,13 @@ export function NotesScreen({
     if ((parsed && !parsed.success) || !note) {
       // A bad or missing note is a redirect guard, not a mode: skip the list so it never flashes.
       return screen(<Navigate to={ROUTES.notes} replace />);
+    } else if (!taxonomyReady) {
+      // The pickers would offer no categories, and saving would drop the note's own.
+      editor = taxonomy.isError ? (
+        <Notice tone="danger">{t('notes.error')}</Notice>
+      ) : (
+        <Loading label={t('notes.loading')} />
+      );
     } else {
       editor = (
         <Suspense fallback={<Loading label={t('notes.loading')} />}>
@@ -600,7 +641,7 @@ export function NotesScreen({
             key={note.id}
             note={note}
             suggestion={parsed?.success ? parsed.data.suggestion : suggestionOf(note)}
-            taxonomy={taxonomy.data}
+            taxonomy={taxonomyData}
             busy={submit.isPending}
             failed={submit.isError || remove.isError}
             onSubmit={(edit) => saveEdit(note.id, edit)}
@@ -609,6 +650,7 @@ export function NotesScreen({
             onDelete={() => removeNote(note.id)}
             today={localToday()}
             attachable
+            initialFiles={handoff?.noteId === note.id ? handoff.files : undefined}
             workspaces={workspaces.data}
           />
         </Suspense>
@@ -636,27 +678,27 @@ export function NotesScreen({
     !todayMode &&
     filter.text === '' &&
     sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
-  const locale = i18n.language === 'en' ? ('en' as const) : ('he' as const);
+  const locale = apiLocale(i18n.language);
   return screen(
     <Panes
       placeholder={pickPlaceholder}
       detail={composeForm || editor || chatPanel}
       list={
         <section className="flex flex-col gap-5">
-          {online && !outboxDismissed && outbox.length > 0 && (
+          {online && taxonomyReady && !outboxDismissed && outbox.length > 0 && (
             <Suspense fallback={null}>
               <OutboxDialog
                 entries={outbox}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 onSend={sendQueued}
                 onClose={() => setOutboxDismissed(true)}
               />
             </Suspense>
           )}
-          {importing && (
+          {importing && taxonomyReady && (
             <Suspense fallback={<Loading label={t('import.loading')} />}>
               <ImportDialog
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 workspaces={workspaces.data ?? []}
                 currentWorkspaceId={workspace?.id}
                 today={today}
@@ -743,7 +785,8 @@ export function NotesScreen({
               <NoteFilters
                 filter={filter}
                 onChange={setFilter}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
+                taxonomyReady={taxonomyReady}
                 allWorkspaces={acrossWorkspaces}
                 sheetOpen={filtersOpen}
                 onSheetOpenChange={setFiltersOpen}
@@ -794,11 +837,11 @@ export function NotesScreen({
                 : ''}
           </p>
           {smartNotice !== null && smartNotice.text === filter.text && (
-            <p role="status" className="notice notice-info">
+            <Notice tone="info">
               {smartNotice.kind === 'offline'
                 ? t('filters.smartOffline')
                 : t('filters.smartFailed')}
-            </p>
+            </Notice>
           )}
           {!todayMode && (
             <CategoryStrip
@@ -808,21 +851,13 @@ export function NotesScreen({
               onOpenAll={() => setFiltersOpen(true)}
             />
           )}
-          {saveSort.isError && (
-            <p role="alert" className="notice notice-danger">
-              {t('notes.error')}
-            </p>
-          )}
-          {editWorkspace.isError && (
-            <p role="alert" className="notice notice-danger">
-              {t('notes.error')}
-            </p>
-          )}
+          {saveSort.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
+          {editWorkspace.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
           {waiting}
           {showContinue && (
             <ContinueRow
               notes={inWorkspace}
-              taxonomy={taxonomy.data}
+              taxonomy={taxonomyData}
               today={today}
               onOpen={(note) => {
                 clearErrors();
@@ -837,7 +872,7 @@ export function NotesScreen({
                 lang={locale}
                 onAllNotes={() => void navigate({ pathname: ROUTES.notes })}
                 workspaceNames={workspaceNames}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 today={today}
                 selectedId={openId}
                 onOpen={onOpenNote}
@@ -852,7 +887,7 @@ export function NotesScreen({
                 notes={visible}
                 filtered={inWorkspace.length > 0}
                 workspaceNames={workspaceNames}
-                taxonomy={taxonomy.data}
+                taxonomy={taxonomyData}
                 today={today}
                 selectedId={openId}
                 foldDone={filter.text === '' && filter.statuses.length === 0}
@@ -867,9 +902,7 @@ export function NotesScreen({
             )}
           </div>
           {(changeStatus.isError || toggle.isError || snooze.isError) && (
-            <p role="alert" className="notice notice-danger">
-              {t('notes.error')}
-            </p>
+            <Notice tone="danger">{t('notes.error')}</Notice>
           )}
         </section>
       }

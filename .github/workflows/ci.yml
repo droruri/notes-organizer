@@ -28,6 +28,7 @@ jobs:
 
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: scripts/web-bundle-report.sh --check
 
       # Starts a fresh database and applies every migration in supabase/migrations.
       # Services no test uses are excluded to keep the image pulls short.

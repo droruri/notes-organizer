@@ -41,6 +41,7 @@ import {
   WorkspaceList,
 } from '@notes/shared';
 import { z } from 'zod';
+import { isAuthRetryableFetchError } from '@supabase/auth-js';
 import { accessToken } from './supabase';
 
 // The single typed API client: every call to the API goes through here, and every response is
@@ -65,6 +66,16 @@ export class ApiRequestError extends Error {
 /** The request got no HTTP answer (offline, DNS, CORS): the API is unreachable. */
 export class ApiNetworkError extends Error {}
 
+/** `accessToken()`, with a token refresh that can't reach Supabase typed as `ApiNetworkError`. */
+async function authToken(): Promise<string | null> {
+  try {
+    return await accessToken();
+  } catch (err) {
+    if (isAuthRetryableFetchError(err)) throw new ApiNetworkError(err.message);
+    throw err;
+  }
+}
+
 /** `fetch`, with the `TypeError` it rejects with on a network failure typed as `ApiNetworkError`. */
 async function send(url: string, init?: RequestInit): Promise<Response> {
   try {
@@ -82,8 +93,9 @@ async function request<T>(
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
-  const token = path === '/health' ? null : await accessToken();
+  const token = path === '/health' ? null : await authToken();
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   // FormData sets its own multipart content-type (with the boundary).
@@ -93,6 +105,7 @@ async function request<T>(
     method,
     headers,
     ...(body !== undefined ? { body: isForm ? body : JSON.stringify(body) } : {}),
+    ...(signal ? { signal } : {}),
   });
   const json: unknown = await res.json().catch(() => undefined);
   if (!res.ok) {
@@ -111,7 +124,11 @@ async function request<T>(
 const NoContent = z.undefined();
 
 /** `POST /notes` with a recording: the server transcribes it and drafts the note. */
-function createVoiceNote(audio: Blob, meta: Omit<NoteCreate, 'body'>): Promise<NoteCreated> {
+function createVoiceNote(
+  audio: Blob,
+  meta: Omit<NoteCreate, 'body'>,
+  signal?: AbortSignal,
+): Promise<NoteCreated> {
   const form = new FormData();
   form.set('clientId', meta.clientId);
   form.set('today', meta.today);
@@ -119,12 +136,12 @@ function createVoiceNote(audio: Blob, meta: Omit<NoteCreate, 'body'>): Promise<N
   if (meta.title) form.set('title', meta.title);
   if (meta.workspaceId) form.set('workspaceId', meta.workspaceId);
   form.set('audio', audio, 'voice');
-  return request('POST', '/notes', NoteCreated, form);
+  return request('POST', '/notes', NoteCreated, form, signal);
 }
 
 /** Bytes of an authenticated GET (an `<audio>`/`<img>` tag cannot send the bearer token). */
 async function fetchBlob(path: string, mimes: readonly string[]): Promise<Blob> {
-  const token = await accessToken();
+  const token = await authToken();
   const res = await send(`${baseUrl}${path}`, {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
@@ -167,7 +184,7 @@ async function chat(
   onPart: (part: ChatPart) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const token = await accessToken();
+  const token = await authToken();
   const res = await send(`${baseUrl}/chat`, {
     method: 'POST',
     headers: {
@@ -203,6 +220,44 @@ async function chat(
   }
 }
 
+/** No answer to a save after this long, and the server is suspected asleep. */
+export const SLOW_SAVE_MS = 8000;
+/** How long the `/health` probe gets before the server counts as not answering. */
+export const PROBE_MS = 3000;
+
+/**
+ * Runs a save, and if it has no answer after SLOW_SAVE_MS probes `/health`. A server that
+ * doesn't answer the probe either is asleep: the save is aborted and rejects with
+ * `ApiNetworkError`, so the caller queues it. A slow AI answer (health OK) keeps waiting.
+ */
+export function withServerWatch<T>(send: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let gaveUp = false;
+  let settled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watchdog = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      api.health(AbortSignal.timeout(PROBE_MS)).catch(() => {
+        if (settled) return;
+        gaveUp = true;
+        console.warn('create note: server not answering; queued');
+        controller.abort();
+        reject(new ApiNetworkError('server not answering'));
+      });
+    }, SLOW_SAVE_MS);
+  });
+  return Promise.race([
+    send(controller.signal).catch((err: unknown) => {
+      if (gaveUp) throw new ApiNetworkError('server not answering');
+      throw err;
+    }),
+    watchdog,
+  ]).finally(() => {
+    settled = true;
+    clearTimeout(timer);
+  });
+}
+
 export const api = {
   chat,
   me: () => request('GET', '/me', Me),
@@ -216,7 +271,7 @@ export const api = {
     const query = since ? `?${new URLSearchParams({ since })}` : '';
     return request('GET', `/notes/changes${query}`, NoteChanges);
   },
-  health: () => request('GET', '/health', HealthResponse),
+  health: (signal?: AbortSignal) => request('GET', '/health', HealthResponse, undefined, signal),
   settings: () => request('GET', '/settings', Settings),
   subscribePush: (sub: PushSubscriptionBody) =>
     request('POST', '/push/subscriptions', NoContent, sub),
@@ -249,7 +304,8 @@ export const api = {
   deleteTag: (id: string) => request('DELETE', `/tags/${id}`, NoContent),
   restoreTag: (id: string) => request('POST', `/tags/${id}/restore`, Tag),
   notes: () => request('GET', '/notes', NoteList),
-  createNote: (input: NoteCreate) => request('POST', '/notes', NoteCreated, input),
+  createNote: (input: NoteCreate, signal?: AbortSignal) =>
+    request('POST', '/notes', NoteCreated, input, signal),
   createVoiceNote,
   noteAudio,
   uploadAttachment,
