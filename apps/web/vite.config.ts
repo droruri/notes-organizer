@@ -62,6 +62,22 @@ export default defineConfig({
   ],
   // The one .env / .env.example at the repo root.
   envDir: '../..',
+  build: {
+    rolldownOptions: {
+      output: {
+        // Shared vendor code would otherwise land in a chunk named after one of its modules
+        // (it was `Icon-*.js`, 305 KB). Name it honestly; lazy screen chunks stay lazy.
+        advancedChunks: {
+          groups: [
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|zod|i18next|react-i18next|@tanstack|@supabase|react-router|react-router-dom)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: { port: 5173 },
   test: { environment: 'jsdom' },
 });
