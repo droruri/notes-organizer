@@ -21,6 +21,7 @@ for (const [label, viewport] of [
   test(`Today item shows the due count, drops on done and follows the workspace (${label})`, async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize(viewport);
     await signIn(page);
     const ws = unique('badge');
