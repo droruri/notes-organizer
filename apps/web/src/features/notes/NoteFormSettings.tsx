@@ -16,6 +16,7 @@ import { Segmented } from '../../ui/Segmented';
 import { Sheet } from '../../ui/Sheet';
 import { RemindersSettings } from '../reminders/RemindersSettings';
 import { Chip } from './Chip';
+import { Notice } from '../../ui/Notice';
 
 /** Rows in the order the form shows them; body is required, so it has no switch. */
 const ROWS: ReadonlyArray<HideableField | 'body'> = [
@@ -218,9 +219,9 @@ export function NoteFormSettings({ onClose }: { onClose: () => void }) {
           </ul>
           <RemindersSettings />
           {save.isError && (
-            <p role="alert" className="notice notice-danger mx-5">
+            <Notice tone="danger" className="mx-5">
               {t('notes.formSettings.error')}
-            </p>
+            </Notice>
           )}
           <div className="flex gap-2 border-t border-line px-5 py-3">
             <button

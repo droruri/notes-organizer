@@ -80,6 +80,7 @@ import { recordOpen } from './recent';
 import { ComposeForm } from './ComposeForm';
 import { useEscape } from '../../ui/useEscape';
 import { shouldCloseOnEscape, useNoteShortcuts } from './useNoteShortcuts';
+import { Notice } from '../../ui/Notice';
 
 // The editor, outbox, chat and import open only on request, so they load in their own chunks.
 // Hovering or focusing a note (or the chat button) starts that download early.
@@ -562,13 +563,9 @@ export function NotesScreen({
           list={
             <section className="flex flex-col items-start gap-4">
               {online ? (
-                <p role="alert" className="notice notice-danger">
-                  {t('notes.error')}
-                </p>
+                <Notice tone="danger">{t('notes.error')}</Notice>
               ) : (
-                <p role="status" className="notice notice-info">
-                  {t('offline.noData')}
-                </p>
+                <Notice tone="info">{t('offline.noData')}</Notice>
               )}
               <button
                 type="button"
@@ -635,9 +632,7 @@ export function NotesScreen({
     } else if (!taxonomyReady) {
       // The pickers would offer no categories, and saving would drop the note's own.
       editor = taxonomy.isError ? (
-        <p role="alert" className="notice notice-danger">
-          {t('notes.error')}
-        </p>
+        <Notice tone="danger">{t('notes.error')}</Notice>
       ) : (
         <Loading label={t('notes.loading')} />
       );
@@ -844,11 +839,11 @@ export function NotesScreen({
                 : ''}
           </p>
           {smartNotice !== null && smartNotice.text === filter.text && (
-            <p role="status" className="notice notice-info">
+            <Notice tone="info">
               {smartNotice.kind === 'offline'
                 ? t('filters.smartOffline')
                 : t('filters.smartFailed')}
-            </p>
+            </Notice>
           )}
           {!todayMode && (
             <CategoryStrip
@@ -858,16 +853,8 @@ export function NotesScreen({
               onOpenAll={() => setFiltersOpen(true)}
             />
           )}
-          {saveSort.isError && (
-            <p role="alert" className="notice notice-danger">
-              {t('notes.error')}
-            </p>
-          )}
-          {editWorkspace.isError && (
-            <p role="alert" className="notice notice-danger">
-              {t('notes.error')}
-            </p>
-          )}
+          {saveSort.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
+          {editWorkspace.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
           {waiting}
           {showContinue && (
             <ContinueRow
@@ -917,9 +904,7 @@ export function NotesScreen({
             )}
           </div>
           {(changeStatus.isError || toggle.isError || snooze.isError) && (
-            <p role="alert" className="notice notice-danger">
-              {t('notes.error')}
-            </p>
+            <Notice tone="danger">{t('notes.error')}</Notice>
           )}
         </section>
       }

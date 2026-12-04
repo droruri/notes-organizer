@@ -5,6 +5,7 @@ import { NavBar } from '../../ui/NavBar';
 import { ChecklistView } from './ChecklistView';
 import { NoteCardDetails } from './NoteCardDetails';
 import { formatDate } from './formatDate';
+import { Notice } from '../../ui/Notice';
 
 /** Read-only page of one note; the Edit button opens the full editor. */
 export function NoteView({
@@ -77,11 +78,7 @@ export function NoteView({
         onToggle={(id) => onToggleChecklist?.(note, id)}
       />
       {checklistDisabled && <p className="text-muted text-sm">{t('offline.checklistDisabled')}</p>}
-      {checklistError && (
-        <p role="alert" className="notice notice-danger">
-          {t('notes.error')}
-        </p>
-      )}
+      {checklistError && <Notice tone="danger">{t('notes.error')}</Notice>}
       <NoteCardDetails
         note={note}
         taxonomy={taxonomy}

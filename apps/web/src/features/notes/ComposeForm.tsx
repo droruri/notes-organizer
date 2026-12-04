@@ -5,6 +5,7 @@ import { NavBar } from '../../ui/NavBar';
 import { checkSharedFiles } from '../share/checkSharedFiles';
 import { SharedFiles } from '../share/SharedFiles';
 import { VoiceRecorder } from './VoiceRecorder';
+import { Notice } from '../../ui/Notice';
 
 const inputDir = (value: string) => (value.trim() ? 'auto' : 'rtl');
 
@@ -75,11 +76,7 @@ export function ComposeForm({
           </button>
         }
       />
-      {!online && (
-        <p role="status" className="notice notice-info">
-          {t('offline.banner')}
-        </p>
-      )}
+      {!online && <Notice tone="info">{t('offline.banner')}</Notice>}
       <div className="card flex flex-col gap-3 p-3 transition-[box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--accent)]">
         <div className="border-b border-line pb-3">
           <VoiceRecorder
@@ -110,21 +107,9 @@ export function ComposeForm({
         />
       </div>
       <SharedFiles files={files} onRemove={onRemoveFile} />
-      {needsConnection && (
-        <p role="status" className="notice notice-info">
-          {t('offline.filesNeedConnection')}
-        </p>
-      )}
-      {saveFailed && (
-        <p role="alert" className="notice notice-danger">
-          {t('offline.saveFailed')}
-        </p>
-      )}
-      {suggestFailed && (
-        <p role="alert" className="notice notice-danger">
-          {t('notes.error')}
-        </p>
-      )}
+      {needsConnection && <Notice tone="info">{t('offline.filesNeedConnection')}</Notice>}
+      {saveFailed && <Notice tone="danger">{t('offline.saveFailed')}</Notice>}
+      {suggestFailed && <Notice tone="danger">{t('notes.error')}</Notice>}
       <div className="flex flex-wrap items-center gap-2 max-lg:hidden">
         <button type="button" onClick={onCancel} className="btn btn-ghost">
           {t('notes.cancel')}

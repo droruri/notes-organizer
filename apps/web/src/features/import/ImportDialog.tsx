@@ -12,6 +12,7 @@ import { NavBar } from '../../ui/NavBar';
 import { Icon } from '../../ui/Icon';
 import { useEscape } from '../../ui/useEscape';
 import { ImportReview } from './ImportReview';
+import { Notice } from '../../ui/Notice';
 
 export type ImportResult = { created: ImportCreated['created']; unreadNotes: number };
 
@@ -119,22 +120,14 @@ export function ImportDialog({
                 {text.length.toLocaleString()} / {MAX_IMPORT_CHARS.toLocaleString()}
               </span>
             </div>
-            {tooLong && (
-              <p role="alert" className="notice notice-danger">
-                {t('import.tooLong')}
-              </p>
-            )}
+            {tooLong && <Notice tone="danger">{t('import.tooLong')}</Notice>}
             {analysis.isPending && (
-              <p role="status" className="notice notice-info">
+              <Notice tone="info">
                 <span aria-hidden="true" className="spinner mt-1 shrink-0" />
                 {t('import.analyzing')}
-              </p>
+              </Notice>
             )}
-            {analysis.isError && (
-              <p role="alert" className="notice notice-danger">
-                {t('import.error')}
-              </p>
-            )}
+            {analysis.isError && <Notice tone="danger">{t('import.error')}</Notice>}
             <div className="flex gap-2">
               <button
                 type="submit"
