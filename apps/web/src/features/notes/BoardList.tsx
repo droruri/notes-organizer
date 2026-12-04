@@ -1,4 +1,4 @@
-import type { Note, NoteStatus } from '@notes/shared';
+import type { Note } from '@notes/shared';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '../../ui/Segmented';
@@ -34,10 +34,10 @@ export function BoardList({
     return <p className="card p-6 text-center text-sm text-muted">{t('board.empty')}</p>;
   }
   const shown = columns.includes(active) ? active : 'todo';
-  const label = (s: NoteStatus | null) =>
+  const label = (s: Column | null) =>
     s === null
       ? ''
-      : t('board.column', { status: t(`notes.status.${s}`), count: groups[s as Column].length });
+      : t('board.column', { status: t(`notes.status.${s}`), count: groups[s].length });
   return (
     <div className="@container flex flex-col gap-3">
       <div className="sticky top-0 z-10 -mx-1 bg-bg/90 px-1 py-2 backdrop-blur-md @3xl:hidden">

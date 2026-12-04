@@ -87,5 +87,7 @@ describe('BoardList', () => {
     expect(screen.getByRole('radio', { name: 'Done (1)' }).getAttribute('aria-checked')).toBe(
       'true',
     );
+    expect(screen.getByRole('region', { name: 'Done' }).className).toContain('flex');
+    expect(screen.getByRole('region', { name: 'To do' }).className).toContain('hidden');
   });
 });
