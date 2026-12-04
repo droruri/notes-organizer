@@ -1,55 +1,38 @@
 import {
   DEFAULT_NOTE_FORM,
   HideableField,
-  Importance,
   MAX_TITLE_LENGTH,
-  isSnoozed,
-  Urgency,
   type Note,
   type NoteEdit,
   type Suggestion,
   type Taxonomy,
   type Workspace,
 } from '@notes/shared';
-import { useReducer, useState } from 'react';
+import { useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAnalyzeNote, useSettings } from '../../api';
-import { apiLocale, localToday } from '../../lib/i18n';
+import { useSettings } from '../../api';
 import { Icon } from '../../ui/Icon';
 import { NavBar } from '../../ui/NavBar';
-import { useSlow } from '../../ui/useSlow';
 import { Attachments } from '../attachments/Attachments';
 import { AudioPlayer } from './AudioPlayer';
 import { ChecklistEdit } from './ChecklistItems';
 import { checklistProgress, linesToItems } from './checklist';
-import { ChoiceField } from './ChoiceField';
 import { LinkPreviews } from './LinkPreview';
 import { UnreadLinkChips } from './UnreadLinkChips';
 import { StatusSelect } from './StatusSelect';
-import { formatDate, updatedDate } from './formatDate';
-import { draftReducer, initDraft, toEdit } from './noteDraft';
-import { SnoozeSheet } from './SnoozeSheet';
+import { updatedDate } from './formatDate';
+import { draftReducer, hasSuggestedContent, initDraft, toEdit } from './noteDraft';
 import { TaxonomyPicker } from './TaxonomyPicker';
-import { Notice } from '../../ui/Notice';
+import { ChecklistConvertButton } from './ChecklistConvertButton';
+import { EditorActions } from './EditorActions';
+import { WorkspaceSelect } from './WorkspaceSelect';
+import { EditorFooter } from './EditorFooter';
+import { NoteMetaFields } from './NoteMetaFields';
+import { RemindField } from './RemindField';
 
 const field = 'field';
 
-/** Review a draft or edit a note: change any field, re-ask Claude, save, or delete. */
-export function NoteEditor({
-  note,
-  suggestion,
-  taxonomy,
-  busy,
-  failed,
-  onSubmit,
-  onCancel,
-  canReanalyze,
-  onDelete,
-  attachable,
-  initialFiles,
-  workspaces = [],
-  today,
-}: {
+type NoteEditorProps = {
   note: Note;
   /** The viewer's local day; enables the Snooze button. */
   today?: string | undefined;
@@ -68,54 +51,37 @@ export function NoteEditor({
   initialFiles?: File[] | undefined;
   /** Offer the workspace select when there is a choice; omit for notes that are not stored yet. */
   workspaces?: readonly Workspace[] | undefined;
-}) {
+};
+
+/** Review a draft or edit a note: change any field, re-ask Claude, save, or delete. */
+export function NoteEditor({
+  note,
+  suggestion,
+  taxonomy,
+  busy,
+  failed,
+  onSubmit,
+  onCancel,
+  canReanalyze,
+  onDelete,
+  attachable,
+  initialFiles,
+  workspaces = [],
+  today,
+}: NoteEditorProps) {
   const { t, i18n } = useTranslation();
   const updated = updatedDate(note.createdAt, note.updatedAt, i18n.language);
   const [d, dispatch] = useReducer(draftReducer, { note, suggestion }, initDraft);
-  const { title, body, items, undoBody, workspaceId, picked, unreadLinks, dueDate } = d;
-  const { snoozedUntil, remind, importance, importanceHint, urgency, status, tracksStatus } = d;
+  const { title, body, items, undoBody, workspaceId, picked, unreadLinks } = d;
+  const { snoozedUntil, remind, status, tracksStatus } = d;
   // Claude's items win over the body's own lines; the body changes only on tap.
   const bodyItems = d.aiChecklist.length >= 2 ? d.aiChecklist : linesToItems(body);
   const canChecklist =
     undoBody === null && checklistProgress(body) === null && bodyItems.length >= 2;
-  const slow = useSlow(busy);
   const settings = useSettings();
   const noteForm = settings.data?.noteForm ?? DEFAULT_NOTE_FORM;
   const hidden = new Set<HideableField>(noteForm.hiddenFields);
-  const gridCols = (['dueDate', 'importance', 'urgency'] satisfies HideableField[]).filter(
-    (f) => !hidden.has(f),
-  ).length;
-  // Any field Claude filled in counts; comparing JSON would depend on key order.
-  const {
-    workspaceId: _workspace,
-    tracksStatus: _tracks,
-    checklist: _checklist,
-    ...content
-  } = suggestion;
-  const hasSuggestion = Object.values(content).some((v) =>
-    Array.isArray(v) ? v.length > 0 : v !== null && v !== '',
-  );
-  const [snoozing, setSnoozing] = useState(false);
-  const analyze = useAnalyzeNote();
-  const analyzing = analyze.isPending;
-  const slowReanalyze = useSlow(analyzing);
-  const analyzeFailed = analyze.isError;
-
-  /** Fill the fields with a fresh suggestion; nothing is saved until Submit. */
-  const reanalyze = () =>
-    analyze.mutate(
-      {
-        id: note.id,
-        input: {
-          today: localToday(),
-          locale: apiLocale(i18n.language),
-        },
-      },
-      {
-        onSuccess: (next) =>
-          dispatch({ type: 'applySuggestion', suggestion: next, isDraft: note.status === 'draft' }),
-      },
-    );
+  const hasSuggestion = hasSuggestedContent(suggestion);
 
   const submit = () => onSubmit(toEdit(d, note, { multiWorkspace: workspaces.length > 1 }));
 
@@ -130,25 +96,7 @@ export function NoteEditor({
       <NavBar
         title={note.status === 'draft' ? t('notes.reviewTitle') : t('notes.editTitle')}
         onBack={onCancel}
-        action={
-          <>
-            <button type="button" onClick={onCancel} className="btn btn-ghost max-lg:hidden">
-              {t('notes.cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={busy || body.trim() === ''}
-              className="btn btn-primary min-h-11 lg:min-h-0"
-            >
-              {busy && <span aria-hidden="true" className="spinner" />}
-              {busy
-                ? slow
-                  ? t('notes.submittingSlow')
-                  : t('notes.submitting')
-                : t('notes.submit')}
-            </button>
-          </>
-        }
+        action={<EditorActions busy={busy} canSubmit={body.trim() !== ''} onCancel={onCancel} />}
       />
       {note.status === 'draft' && hasSuggestion && (
         <span className="marker inline-flex items-center gap-1 self-start">
@@ -169,15 +117,11 @@ export function NoteEditor({
         </label>
       )}
       {(canChecklist || undoBody !== null) && (
-        <button
-          type="button"
-          className="btn btn-sm self-start"
+        <ChecklistConvertButton
+          undo={undoBody !== null}
+          count={bodyItems.length}
           onClick={() => dispatch({ type: 'toggleChecklistConversion', items: bodyItems })}
-        >
-          {undoBody !== null
-            ? t('notes.checklist.undo')
-            : t('notes.checklist.make', { count: bodyItems.length })}
-        </button>
+        />
       )}
       <label className="label">
         {t('notes.body')}
@@ -206,42 +150,14 @@ export function NoteEditor({
         />
       )}
       {workspaces.length > 1 && (
-        <label className="label">
-          {t('notes.workspace')}
-          <select
-            value={workspaceId}
-            onChange={(e) => dispatch({ type: 'workspace', value: e.target.value })}
-            className={`${field} text-fg`}
-          >
-            {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <WorkspaceSelect
+          value={workspaceId}
+          workspaces={workspaces}
+          onChange={(value) => dispatch({ type: 'workspace', value })}
+        />
       )}
       {note.status !== 'draft' && (
-        <div className="flex items-end gap-2">
-          <label className="label flex-1">
-            {t('notes.remindAt')}
-            <input
-              type="datetime-local"
-              value={remind}
-              onChange={(e) => dispatch({ type: 'remind', value: e.target.value })}
-              className={`${field} text-fg`}
-            />
-          </label>
-          {remind !== '' && (
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'remind', value: '' })}
-              className="btn btn-sm"
-            >
-              {t('notes.clearRemind')}
-            </button>
-          )}
-        </div>
+        <RemindField value={remind} onChange={(value) => dispatch({ type: 'remind', value })} />
       )}
       {!hidden.has('categories') && (
         <TaxonomyPicker
@@ -250,57 +166,7 @@ export function NoteEditor({
           onChange={(next) => dispatch({ type: 'pick', next, taxonomy })}
         />
       )}
-      {gridCols > 0 && (
-        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))]">
-          {!hidden.has('dueDate') && (
-            <label className="label">
-              {t('notes.dueDate')}
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => dispatch({ type: 'dueDate', value: e.target.value })}
-                className={`${field} text-fg`}
-              />
-            </label>
-          )}
-          {!hidden.has('importance') && (
-            <ChoiceField
-              label={t('notes.importance')}
-              options={Importance.options}
-              parse={(v) => {
-                const r = Importance.safeParse(v);
-                return r.success ? r.data : null;
-              }}
-              labelOf={(o) => (o ? t(`notes.importanceValues.${o}`) : t('notes.none'))}
-              display={noteForm.importance.display}
-              hiddenValues={noteForm.importance.hiddenValues}
-              value={importance}
-              onChange={(value) => dispatch({ type: 'importance', value })}
-            >
-              {importanceHint && (
-                <span className="text-sm font-normal text-muted">
-                  {t('notes.importanceFromCategory', { name: importanceHint })}
-                </span>
-              )}
-            </ChoiceField>
-          )}
-          {!hidden.has('urgency') && (
-            <ChoiceField
-              label={t('notes.urgency')}
-              options={Urgency.options}
-              parse={(v) => {
-                const r = Urgency.safeParse(v);
-                return r.success ? r.data : null;
-              }}
-              labelOf={(o) => (o ? t(`notes.urgencyValues.${o}`) : t('notes.none'))}
-              display={noteForm.urgency.display}
-              hiddenValues={noteForm.urgency.hiddenValues}
-              value={urgency}
-              onChange={(value) => dispatch({ type: 'urgency', value })}
-            />
-          )}
-        </div>
-      )}
+      <NoteMetaFields draft={d} noteForm={noteForm} hidden={hidden} dispatch={dispatch} />
       <label className="flex items-center gap-3">
         <span>{t('notes.tracksStatus')}</span>
         <input
@@ -320,47 +186,18 @@ export function NoteEditor({
           }}
         />
       )}
-      {(failed || analyzeFailed) && <Notice tone="danger">{t('notes.error')}</Notice>}
-      {/* Phones: sticky above the safe area. Desktop: a static footer in the pane. */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-line py-3 max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:bg-bg/90 max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:backdrop-blur-md">
-        {today !== undefined && note.status !== 'draft' && (
-          <button type="button" onClick={() => setSnoozing(true)} className="btn">
-            <Icon name="clock" size={16} />
-            {snoozedUntil !== null && isSnoozed({ snoozedUntil }, today)
-              ? t('snooze.until', { date: formatDate(snoozedUntil, i18n.language) })
-              : t('snooze.button')}
-          </button>
-        )}
-        {canReanalyze && (
-          <button type="button" onClick={reanalyze} disabled={analyzing} className="btn">
-            {analyzing ? (
-              <span aria-hidden="true" className="spinner" />
-            ) : (
-              <Icon name="spark" size={16} className="text-accent" />
-            )}
-            {analyzing
-              ? t(slowReanalyze ? 'notes.reanalyzingSlow' : 'notes.reanalyzing')
-              : t('notes.reanalyze')}
-          </button>
-        )}
-        {onDelete && (
-          <button type="button" onClick={onDelete} className="btn btn-ghost btn-danger ms-auto">
-            <Icon name="trash" size={16} />
-            {t('notes.delete')}
-          </button>
-        )}
-      </div>
-      {snoozing && today !== undefined && (
-        <SnoozeSheet
-          today={today}
-          snoozedUntil={snoozedUntil}
-          onClose={() => setSnoozing(false)}
-          onPick={(day) => {
-            dispatch({ type: 'snoozedUntil', value: day });
-            setSnoozing(false);
-          }}
-        />
-      )}
+      <EditorFooter
+        note={note}
+        today={today}
+        snoozedUntil={snoozedUntil}
+        failed={failed}
+        canReanalyze={canReanalyze}
+        onDelete={onDelete}
+        onSnooze={(value) => dispatch({ type: 'snoozedUntil', value })}
+        onSuggestion={(next) =>
+          dispatch({ type: 'applySuggestion', suggestion: next, isDraft: note.status === 'draft' })
+        }
+      />
       {updated && (
         <p className="text-xs text-muted tabular-nums">
           {t('notes.updated')} {updated}
