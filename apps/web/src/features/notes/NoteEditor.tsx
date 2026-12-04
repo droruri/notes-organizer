@@ -17,6 +17,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnalyzeNote, useSettings } from '../../api';
+import { apiLocale, localToday } from '../../lib/i18n';
 import { Icon } from '../../ui/Icon';
 import { NavBar } from '../../ui/NavBar';
 import { useSlow } from '../../ui/useSlow';
@@ -151,8 +152,8 @@ export function NoteEditor({
       {
         id: note.id,
         input: {
-          today: new Date().toLocaleDateString('en-CA'),
-          locale: i18n.language === 'en' ? 'en' : 'he',
+          today: localToday(),
+          locale: apiLocale(i18n.language),
         },
       },
       {
