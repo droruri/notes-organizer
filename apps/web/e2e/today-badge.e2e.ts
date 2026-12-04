@@ -31,46 +31,48 @@ for (const [label, viewport] of [
     await dialog.getByRole('radio', { name: ws }).click();
     await expect(page.getByRole('heading', { name: ws, exact: true })).toBeVisible();
 
-    const today = page.getByRole('button', { name: /^היום/ });
-    await expect(today).toHaveAccessibleName('היום');
+    try {
+      const today = page.getByRole('button', { name: /^היום/ });
+      await expect(today).toHaveAccessibleName('היום');
 
-    const late = unique('late');
-    await seed(page, late, day(-1));
-    await seed(page, unique('now'), day(0));
-    await seed(page, unique('later'), day(5));
-    await expect(today).toHaveAccessibleName('היום, 2 משימות');
-    await expect(today).toContainText('2');
+      const late = unique('late');
+      await seed(page, late, day(-1));
+      await seed(page, unique('now'), day(0));
+      await seed(page, unique('later'), day(5));
+      await expect(today).toHaveAccessibleName('היום, 2 משימות');
+      await expect(today).toContainText('2');
 
-    const card = page.locator('ul.gap-3 > li', { hasText: late });
-    for (
-      let i = 0;
-      i < 3 && (await card.locator('.pill-dot', { hasText: 'הושלם' }).count()) === 0;
-      i++
-    ) {
-      await card
-        .getByRole('button', { name: /לביצוע|בתהליך/ })
-        .first()
-        .click();
+      const card = page.locator('ul.gap-3 > li', { hasText: late });
+      for (
+        let i = 0;
+        i < 3 && (await card.locator('.pill-dot', { hasText: 'הושלם' }).count()) === 0;
+        i++
+      ) {
+        await card
+          .getByRole('button', { name: /לביצוע|בתהליך/ })
+          .first()
+          .click();
+      }
+      await expect(today).toHaveAccessibleName('היום, משימה אחת');
+
+      await openWorkspaces(page);
+      const other = page
+        .getByRole('dialog', { name: 'מרחבי עבודה' })
+        .getByRole('radio')
+        .filter({ hasNotText: ws })
+        .first();
+      await other.click();
+      await expect(page.getByRole('dialog', { name: 'מרחבי עבודה' })).toBeHidden();
+      await expect(page.getByRole('heading', { name: ws, exact: true })).toHaveCount(0);
+      await expect(today).not.toHaveAccessibleName('היום, משימה אחת');
+    } finally {
+      // Delete the workspace so later specs still see a single one, even when an assertion failed.
+      await openWorkspaces(page);
+      const wsDialog = page.getByRole('dialog', { name: 'מרחבי עבודה' });
+      await wsDialog.getByRole('button', { name: `פעולות עבור ${ws}` }).click();
+      await wsDialog.getByRole('button', { name: 'מחיקה' }).click();
+      await wsDialog.getByRole('button', { name: 'מחיקה' }).click();
+      await expect(wsDialog.getByRole('radio', { name: ws })).toHaveCount(0);
     }
-    await expect(today).toHaveAccessibleName('היום, משימה אחת');
-
-    await openWorkspaces(page);
-    const other = page
-      .getByRole('dialog', { name: 'מרחבי עבודה' })
-      .getByRole('radio')
-      .filter({ hasNotText: ws })
-      .first();
-    await other.click();
-    await expect(page.getByRole('dialog', { name: 'מרחבי עבודה' })).toBeHidden();
-    await expect(page.getByRole('heading', { name: ws, exact: true })).toHaveCount(0);
-    await expect(today).not.toHaveAccessibleName('היום, משימה אחת');
-
-    // Delete the workspace so later specs still see a single one.
-    await openWorkspaces(page);
-    const wsDialog = page.getByRole('dialog', { name: 'מרחבי עבודה' });
-    await wsDialog.getByRole('button', { name: `פעולות עבור ${ws}` }).click();
-    await wsDialog.getByRole('button', { name: 'מחיקה' }).click();
-    await wsDialog.getByRole('button', { name: 'מחיקה' }).click();
-    await expect(wsDialog.getByRole('radio', { name: ws })).toHaveCount(0);
   });
 }

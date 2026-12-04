@@ -49,7 +49,7 @@ export function Screens() {
   const notes = useNotes().data;
   const workspaceId = workspace?.id;
   // Same rule as the Today view; ignores the notes list's "all workspaces" switch.
-  // `today` is a dep so the count recomputes after midnight without a refetch.
+  // `today` is a dep so the next render after midnight recomputes the count without a refetch.
   const today = localToday();
   const dueCount = useMemo(() => {
     const all = notes ?? [];
