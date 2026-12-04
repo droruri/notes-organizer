@@ -14,10 +14,15 @@ test.describe('phone', () => {
     await page.goto('/?view=board');
     const todo = page.getByRole('radio', { name: /^לביצוע \(\d+\)$/ });
     await expect(todo).toBeVisible();
-    const before = Number(/\((\d+)\)/.exec((await todo.textContent()) ?? '')?.[1]);
-    const row = page.locator('li', { hasText: `board ${tag}` });
-    await row.getByRole('button', { name: /בתהליך/ }).click();
-    await expect(todo).toHaveText(new RegExp(`\\(${before - 1}\\)`));
+    // Other specs add notes for the same user in parallel, so assert on this note, not on a count.
+    const rowIn = (column: string) =>
+      page.getByRole('region', { name: column }).locator('li', { hasText: `board ${tag}` });
+    await rowIn('לביצוע')
+      .getByRole('button', { name: /בתהליך/ })
+      .click();
+    await expect(rowIn('לביצוע')).toHaveCount(0);
+    await page.getByRole('radio', { name: /^בתהליך \(\d+\)$/ }).click();
+    await expect(rowIn('בתהליך')).toBeVisible();
   });
 });
 
