@@ -1,22 +1,12 @@
-import {
-  ChoiceDisplay,
-  DEFAULT_NOTE_FORM,
-  DEFAULT_QUICK_ACTIONS,
-  HideableField,
-  HideableStatus,
-  Importance,
-  QuickAction,
-  Urgency,
-  type NoteForm,
-} from '@notes/shared';
-import { useState } from 'react';
+import { HideableStatus, QuickAction, type HideableField } from '@notes/shared';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettings, useSettings } from '../../api';
-import { Segmented } from '../../ui/Segmented';
+import { Notice } from '../../ui/Notice';
 import { Sheet } from '../../ui/Sheet';
 import { RemindersSettings } from '../reminders/RemindersSettings';
-import { Chip } from './Chip';
-import { Notice } from '../../ui/Notice';
+import { ChoiceFieldOptions } from './ChoiceFieldOptions';
+import { useNoteFormDraft } from './noteFormDraft';
+import { SettingsSwitchRow } from './SettingsSwitchRow';
 
 /** Rows in the order the form shows them; body is required, so it has no switch. */
 const ROWS: ReadonlyArray<HideableField | 'body'> = [
@@ -28,62 +18,18 @@ const ROWS: ReadonlyArray<HideableField | 'body'> = [
   'urgency',
 ];
 
+const SECTION_TITLE = 'bg-bg px-4 pt-3 pb-2 text-sm font-bold text-muted';
+
 /** App settings bottom sheet: the optional fields of the note form, and the mobile quick actions. */
 export function NoteFormSettings({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const settings = useSettings();
-  // Null until the user changes a switch; until the stored choice loads, nothing is hidden and Save stays off.
-  const [edited, setEdited] = useState<ReadonlyArray<HideableField> | null>(null);
-  const stored = settings.data?.noteForm ?? DEFAULT_NOTE_FORM;
-  const hidden = edited ?? stored.hiddenFields;
-  const [displays, setDisplays] = useState<
-    Partial<Record<'importance' | 'urgency', ChoiceDisplay>>
-  >({});
-  const displayOf = (f: 'importance' | 'urgency') => displays[f] ?? stored[f].display;
-  const [hiddenValues, setHiddenValues] = useState<
-    Partial<Record<'importance' | 'urgency', readonly string[]>>
-  >({});
-  const hiddenOf = (f: 'importance' | 'urgency'): readonly string[] =>
-    hiddenValues[f] ?? stored[f].hiddenValues;
-  const [quickEdited, setQuickEdited] = useState<ReadonlyArray<QuickAction> | null>(null);
-  const quick = quickEdited ?? settings.data?.quickActions ?? DEFAULT_QUICK_ACTIONS;
-  const [statusHiddenEdited, setStatusHiddenEdited] =
-    useState<ReadonlyArray<HideableStatus> | null>(null);
-  const statusHidden = statusHiddenEdited ?? stored.status.hiddenValues;
+  const draft = useNoteFormDraft(settings.data);
   const save = useSaveSettings();
-  const saveAll = (options?: Parameters<typeof save.mutate>[1]) =>
-    save.mutate(
-      {
-        noteForm: {
-          hiddenFields: [...hidden],
-          importance: {
-            display: displayOf('importance'),
-            hiddenValues: Importance.options.filter((v) => hiddenOf('importance').includes(v)),
-          },
-          urgency: {
-            display: displayOf('urgency'),
-            hiddenValues: Urgency.options.filter((v) => hiddenOf('urgency').includes(v)),
-          },
-          status: {
-            hiddenValues: HideableStatus.options.filter((v) => statusHidden.includes(v)),
-          },
-        } satisfies NoteForm,
-        quickActions: QuickAction.options.filter((a) => quick.includes(a)),
-      },
-      options,
-    );
-  const dirty =
-    edited !== null ||
-    quickEdited !== null ||
-    statusHiddenEdited !== null ||
-    Object.keys(displays).length > 0 ||
-    Object.keys(hiddenValues).length > 0;
-
-  const toggle = (f: HideableField, shown: boolean) =>
-    setEdited(shown ? hidden.filter((x) => x !== f) : [...hidden, f]);
+  const show = (name: string) => t('notes.formSettings.show', { field: name });
 
   return (
-    <Sheet title={t('notes.formSettings.title')} onClose={onClose} dirty={dirty}>
+    <Sheet title={t('notes.formSettings.title')} onClose={onClose} dirty={draft.dirty}>
       {(close) => (
         <>
           <ul className="group-list m-4">
@@ -97,7 +43,7 @@ export function NoteFormSettings({ onClose }: { onClose: () => void }) {
                   </li>
                 );
               }
-              const shown = !hidden.includes(row);
+              const shown = !draft.hidden.includes(row);
               return (
                 <li
                   key={row}
@@ -112,108 +58,47 @@ export function NoteFormSettings({ onClose }: { onClose: () => void }) {
                       type="checkbox"
                       role="switch"
                       checked={shown}
-                      aria-label={t('notes.formSettings.show', { field: name })}
-                      onChange={(e) => toggle(row, e.target.checked)}
+                      aria-label={show(name)}
+                      onChange={(e) => draft.setShown(row, e.target.checked)}
                       className={`h-5 w-9 accent-[var(--accent)] ${shown ? 'ms-auto' : ''}`}
                     />
                   </label>
                   {shown && (row === 'importance' || row === 'urgency') && (
-                    <div className="mt-2 flex w-full items-center gap-3 text-sm text-muted">
-                      <span>{t('notes.formSettings.displayAs')}</span>
-                      <Segmented
-                        label={t('notes.formSettings.displayAs')}
-                        options={ChoiceDisplay.options}
-                        value={displayOf(row)}
-                        labelOf={(o) => (o ? t(`notes.formSettings.display.${o}`) : '')}
-                        onChange={(next) => {
-                          if (next) setDisplays({ ...displays, [row]: next });
-                        }}
-                      />
-                    </div>
-                  )}
-                  {shown && (row === 'importance' || row === 'urgency') && (
-                    <div className="mt-2 flex w-full flex-wrap items-center gap-2 text-sm text-muted">
-                      <span>{t('notes.formSettings.values')}</span>
-                      {(row === 'importance' ? Importance.options : Urgency.options).map((v) => {
-                        const offered = !hiddenOf(row).includes(v);
-                        const all: readonly string[] =
-                          row === 'importance' ? Importance.options : Urgency.options;
-                        const offeredCount = all.filter((x) => !hiddenOf(row).includes(x)).length;
-                        return (
-                          <Chip
-                            key={v}
-                            label={t(`notes.${row}Values.${v}`)}
-                            selected={offered}
-                            disabled={offered && offeredCount === 1}
-                            onClick={() =>
-                              setHiddenValues({
-                                ...hiddenValues,
-                                [row]: offered
-                                  ? [...hiddenOf(row), v]
-                                  : hiddenOf(row).filter((x) => x !== v),
-                              })
-                            }
-                          />
-                        );
-                      })}
-                      <p className="w-full">{t('notes.formSettings.lastValue')}</p>
-                    </div>
+                    <ChoiceFieldOptions
+                      field={row}
+                      display={draft.displayOf(row)}
+                      hiddenValues={draft.hiddenOf(row)}
+                      onDisplay={(next) => draft.setDisplay(row, next)}
+                      onOffered={(value, offered) => draft.setOffered(row, value, offered)}
+                    />
                   )}
                 </li>
               );
             })}
-            <li className="bg-bg px-4 pt-3 pb-2 text-sm font-bold text-muted">
-              {t('notes.formSettings.statusesTitle')}
-            </li>
+            <li className={SECTION_TITLE}>{t('notes.formSettings.statusesTitle')}</li>
             {HideableStatus.options.map((s) => {
               const name = t(`notes.status.${s}`);
-              const on = !statusHidden.includes(s);
               return (
-                <li key={s} className={`flex items-center px-4 py-3 ${on ? '' : 'text-muted'}`}>
-                  <label className="flex w-full items-center gap-3">
-                    <span>{name}</span>
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={on}
-                      aria-label={t('notes.formSettings.show', { field: name })}
-                      onChange={(e) =>
-                        setStatusHiddenEdited(
-                          e.target.checked
-                            ? statusHidden.filter((x) => x !== s)
-                            : [...statusHidden, s],
-                        )
-                      }
-                      className="ms-auto h-5 w-9 accent-[var(--accent)]"
-                    />
-                  </label>
-                </li>
+                <SettingsSwitchRow
+                  key={s}
+                  name={name}
+                  ariaLabel={show(name)}
+                  on={!draft.statusHidden.includes(s)}
+                  onChange={(on) => draft.setStatusOn(s, on)}
+                />
               );
             })}
-            <li className="bg-bg px-4 pt-3 pb-2 text-sm font-bold text-muted">
-              {t('notes.formSettings.quickActionsTitle')}
-            </li>
+            <li className={SECTION_TITLE}>{t('notes.formSettings.quickActionsTitle')}</li>
             {QuickAction.options.map((a) => {
               const name = t(`notes.formSettings.quickAction.${a}`);
-              const on = quick.includes(a);
               return (
-                <li key={a} className={`flex items-center px-4 py-3 ${on ? '' : 'text-muted'}`}>
-                  <label className="flex w-full items-center gap-3">
-                    <span>{name}</span>
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={on}
-                      aria-label={t('notes.formSettings.show', { field: name })}
-                      onChange={(e) =>
-                        setQuickEdited(
-                          e.target.checked ? [...quick, a] : quick.filter((x) => x !== a),
-                        )
-                      }
-                      className="ms-auto h-5 w-9 accent-[var(--accent)]"
-                    />
-                  </label>
-                </li>
+                <SettingsSwitchRow
+                  key={a}
+                  name={name}
+                  ariaLabel={show(name)}
+                  on={draft.quick.includes(a)}
+                  onChange={(on) => draft.setQuickOn(a, on)}
+                />
               );
             })}
           </ul>
@@ -226,7 +111,7 @@ export function NoteFormSettings({ onClose }: { onClose: () => void }) {
           <div className="flex gap-2 border-t border-line px-5 py-3">
             <button
               type="button"
-              onClick={() => saveAll({ onSuccess: () => close(true) })}
+              onClick={() => save.mutate(draft.payload(), { onSuccess: () => close(true) })}
               disabled={!settings.data || save.isPending}
               className="btn btn-primary"
             >

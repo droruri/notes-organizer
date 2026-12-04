@@ -1,11 +1,11 @@
 import type { Workspace } from '@notes/shared';
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCreateWorkspace, useDeleteWorkspace, useEditWorkspace } from '../../api';
 import { ApiRequestError } from '../../lib/api';
-import { Icon } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
 import { Notice } from '../../ui/Notice';
+import { WorkspaceRow, type RowMode } from './WorkspaceRow';
 
 /** Bottom sheet: pick the current workspace (a radio list), add one, or rename / make default / delete. */
 export function WorkspacesDialog({
@@ -28,9 +28,7 @@ export function WorkspacesDialog({
     e.preventDefault();
     if (name.trim() && !add.isPending) add.mutate(name);
   };
-  const [active, setActive] = useState<{ id: string; mode: 'menu' | 'rename' | 'confirm' } | null>(
-    null,
-  );
+  const [active, setActive] = useState<{ id: string; mode: RowMode } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const defaultName = workspaces.find((w) => w.isDefault)?.name ?? '';
   const edit = useEditWorkspace({ onSuccess: () => setActive(null) });
@@ -41,24 +39,10 @@ export function WorkspacesDialog({
       if (id === currentId && fallback) onPick(fallback.id);
     },
   });
-  const rowError = (err: unknown) => {
-    if (!(err instanceof ApiRequestError)) return t('workspaces.error');
-    if (err.code === 'name_taken') return t('workspaces.nameTaken');
-    if (err.code === 'invalid_name') return t('workspaces.invalidName');
-    if (err.code === 'is_default') return t('workspaces.isDefault');
-    if (err.code === 'not_found') return t('workspaces.notFound');
-    return t('workspaces.error');
-  };
   const saveRename = (w: Workspace) => {
     const next = renameValue.trim();
     if (next === '' || next === w.name) return setActive(null);
     if (!edit.isPending) edit.mutate({ id: w.id, patch: { name: next } });
-  };
-  const onRenameKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      setActive(null);
-    }
   };
   const taken = add.error instanceof ApiRequestError && add.error.code === 'name_taken';
   return (
@@ -76,128 +60,38 @@ export function WorkspacesDialog({
           >
             {workspaces.map((w) => {
               const mode = active?.id === w.id ? active.mode : null;
-              const rowErr = mode && (edit.isError || remove.isError);
+              const failed = edit.isError ? edit : remove.isError ? remove : null;
               return (
-                <div key={w.id} className="flex flex-col">
-                  {mode === 'rename' ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        saveRename(w);
-                      }}
-                      className="flex items-center gap-1"
-                    >
-                      <input
-                        autoFocus
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={onRenameKey}
-                        enterKeyHint="done"
-                        dir="auto"
-                        aria-label={t('workspaces.renameLabel')}
-                        className="field min-w-0 flex-1"
-                      />
-                      <button
-                        type="submit"
-                        disabled={edit.isPending}
-                        aria-label={t('workspaces.save')}
-                        className="btn btn-ghost btn-icon min-h-11 min-w-11"
-                      >
-                        <Icon name="check" size={18} />
-                      </button>
-                    </form>
-                  ) : (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={w.id === currentId}
-                        onClick={() => {
-                          onPick(w.id);
-                          close();
-                        }}
-                        className={`menu-item min-w-0 flex-1 ${w.id === currentId ? 'text-accent font-semibold' : ''}`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`size-4 shrink-0 rounded-full border-2 ${w.id === currentId ? 'border-accent bg-accent' : 'border-line'}`}
-                        />
-                        <span dir="auto" className="min-w-0 flex-1 truncate text-start">
-                          {w.name}
-                        </span>
-                        {w.isDefault && <span className="pill">{t('workspaces.default')}</span>}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={t('workspaces.actions', { name: w.name })}
-                        aria-expanded={mode === 'menu'}
-                        onClick={() => {
-                          edit.reset();
-                          remove.reset();
-                          setActive(mode === 'menu' ? null : { id: w.id, mode: 'menu' });
-                        }}
-                        className="btn btn-ghost btn-icon min-h-11 min-w-11"
-                      >
-                        <Icon name="menu" size={16} />
-                      </button>
-                    </div>
-                  )}
-                  {mode === 'menu' && (
-                    <div className="flex flex-wrap gap-2 px-3 py-1">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setRenameValue(w.name);
-                          setActive({ id: w.id, mode: 'rename' });
-                        }}
-                      >
-                        {t('workspaces.rename')}
-                      </button>
-                      {!w.isDefault && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => edit.mutate({ id: w.id, patch: { isDefault: true } })}
-                        >
-                          {t('workspaces.makeDefault')}
-                        </button>
-                      )}
-                      {!w.isDefault && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => setActive({ id: w.id, mode: 'confirm' })}
-                        >
-                          {t('workspaces.delete')}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {mode === 'confirm' && (
-                    <div className="flex flex-col gap-2 px-3 py-1">
-                      <p>{t('workspaces.confirmDelete', { name: w.name, target: defaultName })}</p>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          disabled={remove.isPending}
-                          onClick={() => remove.mutate(w.id)}
-                        >
-                          {t('workspaces.confirm')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => setActive(null)}
-                        >
-                          {t('workspaces.cancel')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {rowErr && <Notice tone="danger">{rowError(edit.error ?? remove.error)}</Notice>}
-                </div>
+                <WorkspaceRow
+                  key={w.id}
+                  workspace={w}
+                  current={w.id === currentId}
+                  mode={mode}
+                  defaultName={defaultName}
+                  renameValue={renameValue}
+                  renamePending={edit.isPending}
+                  deletePending={remove.isPending}
+                  error={failed && { value: edit.error ?? remove.error }}
+                  onRenameValue={setRenameValue}
+                  onPick={() => {
+                    onPick(w.id);
+                    close();
+                  }}
+                  onToggleMenu={() => {
+                    edit.reset();
+                    remove.reset();
+                    setActive(mode === 'menu' ? null : { id: w.id, mode: 'menu' });
+                  }}
+                  onStartRename={() => {
+                    setRenameValue(w.name);
+                    setActive({ id: w.id, mode: 'rename' });
+                  }}
+                  onSaveRename={() => saveRename(w)}
+                  onCancel={() => setActive(null)}
+                  onMakeDefault={() => edit.mutate({ id: w.id, patch: { isDefault: true } })}
+                  onAskDelete={() => setActive({ id: w.id, mode: 'confirm' })}
+                  onConfirmDelete={() => remove.mutate(w.id)}
+                />
               );
             })}
             {loadFailed && <Notice tone="danger">{t('workspaces.loadError')}</Notice>}
