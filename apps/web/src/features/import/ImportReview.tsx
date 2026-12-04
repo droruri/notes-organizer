@@ -2,9 +2,11 @@ import type { ImportConfirm, ImportProposal, Note, Suggestion, Taxonomy } from '
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteEditor } from '../notes/NoteEditor';
-import { UnreadLinkChips } from '../notes/UnreadLinkChips';
-import { buildConfirm, categoryKey, namesOf, tagKey, type Row } from './proposal';
+import { buildConfirm, categoryKey, namesOf, tagKey, tagLabel, type Row } from './proposal';
 import { Notice } from '../../ui/Notice';
+import { ExclusionList } from './ExclusionList';
+import { ImportRow } from './ImportRow';
+import { toggled } from './toggled';
 
 const PLACEHOLDER_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -30,12 +32,6 @@ const asNote = (row: Row): Note => ({
   createdAt: '',
   updatedAt: '',
 });
-
-const toggled = <T,>(set: ReadonlySet<T>, value: T): Set<T> => {
-  const next = new Set(set);
-  if (!next.delete(value)) next.add(value);
-  return next;
-};
 
 /** One screen: new categories, new tags and notes with checkboxes; a note row opens the editor. */
 export function ImportReview({
@@ -99,11 +95,6 @@ export function ImportReview({
 
   const names = namesOf(rows);
   const unreadNotes = rows.filter((r, i) => selected.has(i) && r.suggestion.unreadLinks.length > 0);
-  const label = (tag: (typeof names.tags)[number]) =>
-    'categoryId' in tag
-      ? `${tag.name} · ${taxonomy.categories.find((c) => c.id === tag.categoryId)?.name ?? ''}`
-      : `${tag.name} · ${tag.categoryName}`;
-
   return (
     <section className="flex flex-col gap-4">
       {unreadNotes.length > 0 && (
@@ -115,83 +106,29 @@ export function ImportReview({
           })}
         </p>
       )}
-      {names.categories.length > 0 && (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-2 text-sm font-medium text-muted">
-            {t('import.newCategories')}
-          </legend>
-          {names.categories.map((name) => (
-            <label
-              key={categoryKey(name)}
-              className="flex min-h-9 items-center pointer-coarse:min-h-11 gap-2.5"
-            >
-              <input
-                type="checkbox"
-                className="check"
-                checked={!excludedCategories.has(categoryKey(name))}
-                onChange={() =>
-                  setExcludedCategories(toggled(excludedCategories, categoryKey(name)))
-                }
-              />
-              {name}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {names.tags.length > 0 && (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-2 text-sm font-medium text-muted">{t('import.newTags')}</legend>
-          {names.tags.map((tag) => (
-            <label
-              key={tagKey(tag)}
-              className="flex min-h-9 items-center pointer-coarse:min-h-11 gap-2.5"
-            >
-              <input
-                type="checkbox"
-                className="check"
-                checked={!excludedTags.has(tagKey(tag))}
-                onChange={() => setExcludedTags(toggled(excludedTags, tagKey(tag)))}
-              />
-              {label(tag)}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <ExclusionList
+        legend={t('import.newCategories')}
+        items={names.categories.map((name) => ({ key: categoryKey(name), label: name }))}
+        excluded={excludedCategories}
+        onChange={setExcludedCategories}
+      />
+      <ExclusionList
+        legend={t('import.newTags')}
+        items={names.tags.map((tag) => ({ key: tagKey(tag), label: tagLabel(tag, taxonomy) }))}
+        excluded={excludedTags}
+        onChange={setExcludedTags}
+      />
       <fieldset className="flex flex-col gap-2.5">
         <legend className="mb-2 text-sm font-medium text-muted">{t('import.notes')}</legend>
         {rows.length === 0 && <p className="text-muted">{t('import.none')}</p>}
         {rows.map((row, i) => (
-          <div
+          <ImportRow
             key={i}
-            className={`card flex items-start gap-3 p-3.5 transition-opacity duration-150 ${
-              selected.has(i) ? '' : 'opacity-55'
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={selected.has(i)}
-              onChange={() => setSelected(toggled(selected, i))}
-              aria-label={row.body.slice(0, 60)}
-              className="check mt-1 shrink-0"
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span dir="auto" className="break-words whitespace-pre-wrap">
-                {row.body}
-              </span>
-              {row.suggestion.unreadLinks.length > 0 && (
-                <div className="flex flex-wrap gap-2 text-sm">
-                  <UnreadLinkChips links={row.suggestion.unreadLinks} />
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setEditing(i)}
-              className="btn btn-ghost btn-sm shrink-0"
-            >
-              {t('import.edit')}
-            </button>
-          </div>
+            row={row}
+            selected={selected.has(i)}
+            onToggle={() => setSelected(toggled(selected, i))}
+            onEdit={() => setEditing(i)}
+          />
         ))}
       </fieldset>
       {failed && <Notice tone="danger">{t('import.confirmError')}</Notice>}
