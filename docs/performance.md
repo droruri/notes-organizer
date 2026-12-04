@@ -66,3 +66,17 @@ outbox, taxonomy and users chunks are still separate lazy chunks.
 Total gzip is 223 B smaller. The first screen still loads `vendor` + `index` (the same code as
 before, now under honest names). `Icon.js` (31 KB) is what remains: the icon component and
 the modules only it shares.
+
+Evidence, re-runnable on the baseline build: `grep -c 'ZodError' apps/web/dist/assets/Icon-*.js`
+(also `i18next`, `QueryClient`, `Symbol.for(\`react`, `supabase`) matched the old `Icon` chunk and
+not `index`; after the fix the same greps match only `vendor-*.js`. The entry (`index`) imports
+`vendor`, `Icon`, `Sheet`, `Loading`, `useExit` and the runtime; the editor, chat, import,
+taxonomy, users, workspaces and outbox chunks are still separate files in the table above
+(NoteEditor, ChatPanel, ImportDialog, TaxonomyScreen, UsersScreen, WorkspacesDialog,
+OutboxDialog), loaded on demand. The `vendor` group lists node_modules packages that the entry
+already needs (React, router, Query, i18next, Zod, Supabase), so the first-screen payload is the
+same code as before.
+
+Known leftover: `Icon.js` (31 KB raw) is app code shared by several screens (many exports, `Icon`
+is one of them), so it is still named after one module. It is small and not vendor code; renaming
+it needs a per-module chunk rule and is left for the refactor epic.
