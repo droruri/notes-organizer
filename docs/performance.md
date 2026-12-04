@@ -80,3 +80,25 @@ same code as before.
 Known leftover: `Icon.js` (31 KB raw) is app code shared by several screens (many exports, `Icon`
 is one of them), so it is still named after one module. It is small and not vendor code; renaming
 it needs a per-module chunk rule and is left for the refactor epic.
+
+## Bundle budget (#359)
+
+`apps/web/bundle-budget.txt` holds one line per hash-stripped chunk (`name gzip-bytes`) plus
+`TOTAL`, set from the sizes after #358 (the table above). CI runs
+`scripts/web-bundle-report.sh --check` on every PR, after typecheck. It builds, then:
+
+- exits 1 and prints a `FAIL` row for every chunk, or the total, more than 10% over its budget;
+- prints a `WARN` row, without failing, for a chunk that has no budget line (a new chunk).
+
+```sh
+scripts/web-bundle-report.sh --check             # build + check
+scripts/web-bundle-report.sh --no-build --check  # check the existing dist
+```
+
+### Raising a budget on purpose
+
+1. Run `scripts/web-bundle-report.sh` and take the new gzip bytes of the chunk and `TOTAL`.
+2. Edit `apps/web/bundle-budget.txt` (add a line for a new chunk, change the number for a grown one).
+3. In the same PR, say why the growth is worth it. Reviewers see the budget diff.
+
+Lowering a budget after a size win works the same way.

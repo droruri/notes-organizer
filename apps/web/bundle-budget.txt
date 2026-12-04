@@ -1,0 +1,22 @@
+# gzip bytes per hash-stripped chunk, set from the sizes after #358 (see docs/performance.md).
+# Read by scripts/web-bundle-report.sh --check: fails when a chunk is more than 10% over.
+vendor.js 153623
+index.js 34881
+index.css 11980
+Icon.js 10842
+NoteEditor.js 5887
+en.js 4502
+ChatPanel.js 2959
+ImportDialog.js 2807
+NoteFormSettings.js 2281
+workbox-window.prod.es5.js 2250
+TaxonomyScreen.js 2067
+Sheet.js 1845
+WorkspacesDialog.js 1623
+UsersScreen.js 1417
+OutboxDialog.js 1156
+rolldown-runtime.js 460
+useExit.js 432
+Segmented.js 325
+Loading.js 252
+TOTAL 241589
