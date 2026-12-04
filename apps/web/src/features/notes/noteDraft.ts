@@ -172,3 +172,16 @@ export function toEdit(
     ...(multiWorkspace ? { workspaceId: state.workspaceId } : {}),
   };
 }
+
+/** Whether Claude filled in any field; comparing JSON would depend on key order. */
+export function hasSuggestedContent(suggestion: Suggestion): boolean {
+  const {
+    workspaceId: _workspace,
+    tracksStatus: _tracks,
+    checklist: _checklist,
+    ...content
+  } = suggestion;
+  return Object.values(content).some((v) =>
+    Array.isArray(v) ? v.length > 0 : v !== null && v !== '',
+  );
+}
