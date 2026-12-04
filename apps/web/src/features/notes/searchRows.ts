@@ -8,7 +8,7 @@ export type Row = {
   color?: string;
   /** Set on note rows: opening a note is handled by the combobox (it blurs the input). */
   noteId?: string;
-  pick: () => void;
+  pick?: () => void;
 };
 
 type Result = NonNullable<ReturnType<typeof suggest>>;
@@ -55,7 +55,6 @@ export function buildRows(
     label: n.title,
     kind: t('filters.suggestNote'),
     noteId: n.id,
-    pick: () => {},
   }));
   return o.wide
     ? [...catRows, ...tagRows, ...noteRows]

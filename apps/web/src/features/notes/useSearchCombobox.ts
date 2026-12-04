@@ -6,6 +6,11 @@ import type { RankedCategory } from './categoryRank';
 import { buildRows, type Row } from './searchRows';
 import { MIN_QUERY, buildTitleIndex, suggest } from './suggest';
 
+/** The parts of a key event the combobox reads (a React key event satisfies it). */
+type KeyLike = Pick<KeyboardEvent<HTMLInputElement>, 'key' | 'preventDefault'> & {
+  nativeEvent: Pick<KeyboardEvent<HTMLInputElement>['nativeEvent'], 'isComposing'>;
+};
+
 type Options = {
   filter: NoteFilter;
   onChange: (next: NoteFilter) => void;
@@ -63,11 +68,11 @@ export function useSearchCombobox(o: Options) {
     if (row.noteId !== undefined) {
       inputRef.current?.blur();
       onOpenNote?.(row.noteId);
-    } else row.pick();
+    } else row.pick?.();
     close();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (e: KeyLike) => {
     if (e.key === 'Escape') {
       if (showPanel) {
         e.preventDefault();

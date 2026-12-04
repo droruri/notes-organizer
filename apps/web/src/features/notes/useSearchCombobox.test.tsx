@@ -1,6 +1,5 @@
 import { EMPTY_FILTER, type NoteFilter, type Taxonomy } from '@notes/shared';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import type { KeyboardEvent } from 'react';
 import '../../lib/i18n';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { rankCategories } from './categoryRank';
@@ -28,12 +27,11 @@ const taxonomy: Taxonomy = {
     },
   ],
 };
-const key = (k: string) =>
-  ({
-    key: k,
-    preventDefault: () => {},
-    nativeEvent: { isComposing: false },
-  }) as unknown as KeyboardEvent<HTMLInputElement>;
+const key = (k: string) => ({
+  key: k,
+  preventDefault: () => {},
+  nativeEvent: { isComposing: false },
+});
 
 function setup(filter: NoteFilter, extra: Partial<Parameters<typeof useSearchCombobox>[0]> = {}) {
   const onChange = vi.fn();
