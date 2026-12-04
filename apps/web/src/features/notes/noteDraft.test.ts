@@ -1,5 +1,6 @@
 import { EMPTY_SUGGESTION, type Note, type Suggestion, type Taxonomy } from '@notes/shared';
 import { describe, expect, it } from 'vite-plus/test';
+import { localInputToIso } from './remindAt';
 import { draftReducer, initDraft, toEdit, type DraftState } from './noteDraft';
 
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -239,7 +240,7 @@ describe('toEdit', () => {
       workspaceId: WS,
       checklist: [{ id: 'i1', text: 'a', done: false }],
     });
-    expect(e.remindAt).toEqual(expect.any(String));
+    expect(e.remindAt).toEqual(localInputToIso('2026-05-05T10:00'));
   });
 
   it('sends the status only when tracking', () => {

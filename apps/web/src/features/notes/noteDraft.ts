@@ -132,7 +132,7 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
         picked: pickedFrom(next),
         aiChecklist: next.checklist,
         unreadLinks: next.unreadLinks,
-        workspaceId: next.workspaceId ?? state.workspaceId,
+        workspaceId: next.workspaceId || state.workspaceId,
         tracksStatus: action.isDraft ? next.tracksStatus : state.tracksStatus,
         dueDate: next.dueDate ?? '',
         importance: next.importance,
