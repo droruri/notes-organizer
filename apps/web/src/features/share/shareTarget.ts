@@ -103,13 +103,13 @@ export async function readShare(): Promise<PendingShare | undefined> {
     let json: unknown;
     try {
       json = await metaRes.json();
-    } catch {
-      console.warn('share: stash meta is not JSON; ignoring it');
+    } catch (err) {
+      console.warn('share: stash meta is not JSON; ignoring it', err);
       return undefined;
     }
     const meta = StashMeta.safeParse(json);
     if (!meta.success) {
-      console.warn('share: stash meta is invalid; ignoring it');
+      console.warn('share: stash meta is invalid; ignoring it', meta.error);
       return undefined;
     }
     const files: File[] = [];

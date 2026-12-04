@@ -1,5 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+// Relative on purpose: this config is loaded by Node's ESM loader, which can't resolve the
+// extensionless TS imports inside the `@notes/shared` source.
 import { ATTACHMENT_MIMES } from '../../packages/shared/src/attachments';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vite-plus';

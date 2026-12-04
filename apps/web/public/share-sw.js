@@ -38,7 +38,9 @@ globalThis.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       try {
-        await stashShare(request);
+        // Only the OS share sheet / our own pages may replace the stash; a cross-site form must not.
+        if (request.headers.get('sec-fetch-site') !== 'cross-site') await stashShare(request);
+        else console.warn('share: ignored a cross-site share post');
       } catch (err) {
         console.warn('share: could not stash the share', err);
       }

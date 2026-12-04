@@ -92,7 +92,7 @@ describe('the share stash', () => {
     await seed(stores, '{nope', []);
     const { readShare } = await load();
     expect(await readShare()).toBeUndefined();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('share:'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('share:'), expect.anything());
   });
 
   it('reads nothing when the meta has the wrong shape', async () => {

@@ -35,7 +35,12 @@ function install() {
 function post(url: string, form: FormData) {
   let answer: Promise<Response> | undefined;
   const event = {
-    request: { method: 'POST', url, formData: async () => form },
+    request: {
+      method: 'POST',
+      url,
+      headers: new Headers({ 'sec-fetch-site': 'same-origin' }),
+      formData: async () => form,
+    },
     respondWith: (p: Promise<Response>) => {
       answer = p;
     },
