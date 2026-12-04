@@ -77,6 +77,9 @@ import { rankCategories } from './categoryRank';
 import { toggleItem } from './checklist';
 import { NotesToasts, type NotesToastsHandle } from './NotesToasts';
 import { NoteList } from './NoteList';
+import { BoardList } from './BoardList';
+import { Density, setDensity, useDensity } from './density';
+import { Segmented } from '../../ui/Segmented';
 import { recordOpen } from './recent';
 import { ComposeForm } from './ComposeForm';
 import { useEscape } from '../../ui/useEscape';
@@ -133,7 +136,12 @@ export function NotesScreen({
   const [titleSentinel, titleCollapsed] = useScrolledPast<HTMLDivElement>();
   const { pathname, search, state } = useLocation();
   // The URL is untrusted: only exactly `view=today` switches the list to the Today view.
-  const todayMode = useSearchParams()[0].get('view') === 'today';
+  const [searchParams] = useSearchParams();
+  const viewParam = searchParams.get('view');
+  const view = viewParam === 'today' || viewParam === 'board' ? viewParam : 'list';
+  const todayMode = view === 'today';
+  const boardMode = view === 'board';
+  const density = useDensity();
   const chatOpen = pathname === ROUTES.chat;
   const importing = pathname === ROUTES.import;
   const editId = useMatch('/notes/:id/edit')?.params.id;
@@ -617,6 +625,8 @@ export function NotesScreen({
         checklistDisabled={!online}
         checklistError={toggleChecklist.isError}
         workspaceName={workspaces.data?.find((w) => w.id === viewed.workspaceId)?.name}
+        today={today}
+        onSnooze={onSnoozeNote}
       />
     );
   } else if (pathname === ROUTES.review || editId !== undefined) {
@@ -675,12 +685,13 @@ export function NotesScreen({
   const showAllWorkspaces = (workspaces.data?.length ?? 0) > 1;
   const shownCount = groups ? todayCount(groups) : visible.length;
   const showContinue =
-    !todayMode &&
+    view === 'list' &&
     filter.text === '' &&
     sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
   const locale = apiLocale(i18n.language);
   return screen(
     <Panes
+      wide={boardMode}
       placeholder={pickPlaceholder}
       detail={composeForm || editor || chatPanel}
       list={
@@ -806,23 +817,34 @@ export function NotesScreen({
                   },
                 })}
                 sort={
-                  <label className="flex items-center gap-2 text-sm text-muted">
-                    <span className="shrink-0">{t('notes.sort.label')}</span>
-                    <select
-                      value={sort}
-                      onChange={(e) => {
-                        const next = NoteSort.safeParse(e.target.value);
-                        if (next.success) saveSort.mutate({ noteSort: next.data });
+                  <div className="flex flex-col gap-3">
+                    <label className="flex items-center gap-2 text-sm text-muted">
+                      <span className="shrink-0">{t('notes.sort.label')}</span>
+                      <select
+                        value={sort}
+                        onChange={(e) => {
+                          const next = NoteSort.safeParse(e.target.value);
+                          if (next.success) saveSort.mutate({ noteSort: next.data });
+                        }}
+                        className="field min-h-11 w-auto py-1 text-sm text-fg"
+                      >
+                        {NoteSort.options.map((o) => (
+                          <option key={o} value={o}>
+                            {t(`notes.sort.${o}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Segmented
+                      label={t('notes.density.label')}
+                      options={Density.options}
+                      value={density}
+                      labelOf={(o) => t(`notes.density.${o ?? 'comfortable'}`)}
+                      onChange={(next) => {
+                        if (next) setDensity(next);
                       }}
-                      className="field min-h-11 w-auto py-1 text-sm text-fg"
-                    >
-                      {NoteSort.options.map((o) => (
-                        <option key={o} value={o}>
-                          {t(`notes.sort.${o}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    />
+                  </div>
                 }
               />
             </div>
@@ -851,6 +873,21 @@ export function NotesScreen({
               onOpenAll={() => setFiltersOpen(true)}
             />
           )}
+          {!todayMode && (
+            <Segmented
+              label={t('views.label')}
+              options={['list', 'board'] as const}
+              value={view}
+              labelOf={(o) => t(`views.${o ?? 'list'}`)}
+              onChange={(next) => {
+                const params = new URLSearchParams(search);
+                if (next === 'board') params.set('view', 'board');
+                else params.delete('view');
+                const qs = params.toString();
+                void navigate({ pathname, search: qs ? `?${qs}` : '' }, { replace: true });
+              }}
+            />
+          )}
           {saveSort.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
           {editWorkspace.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
           {waiting}
@@ -871,6 +908,20 @@ export function NotesScreen({
                 groups={groups}
                 lang={locale}
                 onAllNotes={() => void navigate({ pathname: ROUTES.notes })}
+                workspaceNames={workspaceNames}
+                taxonomy={taxonomyData}
+                today={today}
+                selectedId={openId}
+                onOpen={onOpenNote}
+                onStatus={onStatusNote}
+                onSnooze={onSnoozeNote}
+                onToggleItem={onToggleNoteItem}
+                hiddenStatuses={hiddenStatuses}
+                statusPendingId={pendingId}
+              />
+            ) : boardMode ? (
+              <BoardList
+                visible={visible}
                 workspaceNames={workspaceNames}
                 taxonomy={taxonomyData}
                 today={today}
