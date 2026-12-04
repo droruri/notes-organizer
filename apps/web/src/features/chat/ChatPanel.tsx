@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { useSlow } from '../../ui/useSlow';
 import { useEscape } from '../../ui/useEscape';
 import { useExit } from '../../ui/useExit';
+import { Notice } from '../../ui/Notice';
 
 export function ChatPanel({
   notes,
@@ -93,11 +94,7 @@ export function ChatPanel({
             {slow ? t('chat.searchingSlow') : t('chat.searching')}
           </p>
         )}
-        {failed && (
-          <p role="alert" className="notice notice-danger">
-            {t('chat.error')}
-          </p>
-        )}
+        {failed && <Notice tone="danger">{t('chat.error')}</Notice>}
       </div>
       <form
         className="flex gap-2 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"

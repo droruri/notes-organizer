@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { auth } from '../../lib/supabase';
 import { DevSignIn } from './DevSignIn';
+import { Notice } from '../../ui/Notice';
 
 export function SignIn() {
   const { t } = useTranslation();
@@ -69,11 +70,7 @@ export function SignIn() {
           </svg>
           {t('auth.signInGoogle')}
         </button>
-        {failed ? (
-          <p role="alert" className="notice notice-danger">
-            {t('auth.signInError')}
-          </p>
-        ) : null}
+        {failed ? <Notice tone="danger">{t('auth.signInError')}</Notice> : null}
         {import.meta.env.DEV ? <DevSignIn /> : null}
       </div>
     </section>

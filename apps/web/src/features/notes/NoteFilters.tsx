@@ -45,6 +45,7 @@ export function NoteFilters({
   filter,
   onChange,
   taxonomy,
+  taxonomyReady = true,
   sort,
   allWorkspaces = false,
   onAllWorkspaces,
@@ -63,6 +64,8 @@ export function NoteFilters({
   filter: NoteFilter;
   onChange: (next: NoteFilter) => void;
   taxonomy: Taxonomy;
+  /** False while the categories are still loading: their pickers stay hidden rather than empty. */
+  taxonomyReady?: boolean;
   /** The sort control, shown inside the filters sheet. */
   sort?: ReactNode;
   allWorkspaces?: boolean;
@@ -147,30 +150,34 @@ export function NoteFilters({
         <Sheet title={t('filters.sheetTitle')} onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-4 p-4">
             {sort}
-            <FieldGroup legend={t('notes.picker.categories')}>
-              {taxonomy.categories.map((c) => (
-                <Chip
-                  key={c.id}
-                  label={c.name}
-                  color={c.color}
-                  deleted={c.deleted}
-                  selected={filter.categoryIds.includes(c.id)}
-                  onClick={() => set({ categoryIds: toggle(filter.categoryIds, c.id) })}
-                />
-              ))}
-            </FieldGroup>
-            <FieldGroup legend={t('filters.tags')}>
-              {tags.map((tag) => (
-                <Chip
-                  key={tag.id}
-                  label={tag.name}
-                  tag
-                  deleted={tag.deleted}
-                  selected={filter.tagIds.includes(tag.id)}
-                  onClick={() => set({ tagIds: toggle(filter.tagIds, tag.id) })}
-                />
-              ))}
-            </FieldGroup>
+            {taxonomyReady && (
+              <>
+                <FieldGroup legend={t('notes.picker.categories')}>
+                  {taxonomy.categories.map((c) => (
+                    <Chip
+                      key={c.id}
+                      label={c.name}
+                      color={c.color}
+                      deleted={c.deleted}
+                      selected={filter.categoryIds.includes(c.id)}
+                      onClick={() => set({ categoryIds: toggle(filter.categoryIds, c.id) })}
+                    />
+                  ))}
+                </FieldGroup>
+                <FieldGroup legend={t('filters.tags')}>
+                  {tags.map((tag) => (
+                    <Chip
+                      key={tag.id}
+                      label={tag.name}
+                      tag
+                      deleted={tag.deleted}
+                      selected={filter.tagIds.includes(tag.id)}
+                      onClick={() => set({ tagIds: toggle(filter.tagIds, tag.id) })}
+                    />
+                  ))}
+                </FieldGroup>
+              </>
+            )}
             <FieldGroup legend={t('filters.status')}>
               {NoteStatus.options.map((s) => (
                 <Chip

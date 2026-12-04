@@ -111,7 +111,7 @@ features/offline/   outbox.ts (localStorage + idb-keyval), useOnline, OfflineBan
 features/share/     shareTarget.ts.
 ```
 
-React Router: one path per screen; the share target is a query string read on load.
+React Router: one path per screen; a share is stashed by the service worker and read on load.
 
 Reuse from `~/WebstormProjects/my-holy-attractions-map` (adapt, don't import): `apps/api/src/auth.ts`,
 `apps/api/src/llm/provider.ts` (port + fake), `apps/web/src/features/auth/*`,
@@ -374,8 +374,13 @@ and Re-analyze are the safety net.
   links that were not read. After import, filter 'Links not read' and press Re-analyze on each."),
   those rows show the chip, and the toast after confirm repeats the count with a "Show them"
   button that applies the filter.
-- **Share target:** manifest `share_target` (GET, `title`/`text`/`url` params); on load the app
-  reads them, clears the URL, and opens the NoteEditor with the shared text.
+- **Share target:** manifest `share_target` (POST multipart to `/share-target`: `title`/`text`/`url`
+  + `files`). `public/share-sw.js` (imported by the Workbox worker) stashes the share in Cache
+  Storage `share-inbox` (`/share-inbox/meta` JSON + `/share-inbox/file/<i>`, max 20 files, a new
+  share replaces the old) and answers 303 → `/new`. `features/share/shareTarget.ts` reads the stash
+  (Zod-parsed); a legacy GET launch (`/?text=…`) is written into the same stash. `NotesScreen`
+  opens compose prefilled when a share is pending, also after sign-in; the stash is cleared on
+  create, cancel and sign-out.
 - All UI text from `locales/he.json` / `en.json`; Hebrew is default; `dir` follows the language.
 
 ## Offline
@@ -387,11 +392,45 @@ and Re-analyze are the safety net.
 - Back online with a non-empty outbox → `OutboxDialog` lists the items; each opens in the
   NoteEditor; Confirm → `POST /notes` with its `clientId` (idempotent, safe to retry) → the
   returned draft continues in the normal review → the item leaves the outbox.
+- **Slow server:** a new note (text or voice) with no answer after 8 s triggers a 3 s `/health`
+  probe (`withServerWatch` in `lib/api.ts`, used by the create hooks). Probe fails → the request is
+  aborted and rejects with `ApiNetworkError`, so the existing outbox path queues it (same
+  `clientId`, idempotent resend). Probe answers (AI just slow) → keep waiting. Any successful
+  query ends the 30 s offline window early (`reportServerReachable`, `QueryCache.onSuccess`).
+  While `navigator.onLine` but `useOnline()` is false the banner says the server isn't answering.
+- **Self-healing sync:** when `useOnline()` turns true and the tab is focused, active queries in the
+  error state are refetched (`useRefetchOnReconnect` in `App.tsx`) — at most every 30 s while the
+  server is unreachable, no timer; a hidden tab waits for React Query's refetch-on-focus.
+- **Token refresh offline:** `accessToken()` throws auth-js's retryable fetch error when the refresh
+  can't reach Supabase; `lib/api.ts` maps it to `ApiNetworkError` (no request goes out without a
+  token), so the banner shows and a new note is queued in the outbox.
 - The app shell is precached by `vite-plugin-pwa`. The React Query cache for notes, taxonomy and
   settings is persisted to IndexedDB (`lib/queryPersist.ts`, 7 days), parsed against the shared
-  schemas on restore, so the last-synced notes are readable offline after a cold start. Sign-out
+  schemas on restore, so the last-synced notes are readable offline after a cold start. The last good result is kept when a refresh fails. Sign-out
   (or any transition to signed out) clears it. Offline, queued notes show in a "ממתינים לשליחה (N)"
   section above the cached notes; editing stays disabled.
+- A reload shows the cached notes without waiting for `/me`, using the last known access per user
+  (`localStorage` `notes-last-access-v1`, `{userId, isAdmin}`, only `allowed` is stored, Zod-parsed,
+  cleared on sign-out, user switch and revoke). `/me` is re-checked in the background; a 403 there
+  wipes the cache. The record is used only while auth-js still has the session in `localStorage`
+  (`storedUserId()`), so the notes open at once even when an expired token's refresh is slow or
+  hangs. A `null` session from auth-js with the session still stored is a failed refresh (network,
+  5xx), not a sign-out: keep the notes and the last access (allowed, not admin if unknown); auth-js
+  retries and `TOKEN_REFRESHED` re-checks `/me`. Real sign-out and a rejected token remove the
+  stored session first, so they wipe as before; an offline `signOut` removes it itself.
+- **Sync pill** (`features/offline/SyncPill.tsx`, state in `syncStatus.ts`): a fixed pill at the
+  top for the notes sync. `watchNotesSync` (wired in `App.tsx`) marks a fetch as *background* when
+  cached data exists and no mutation is in flight (the first load and the user's own saves show
+  nothing). Background sync ≥ 1 s → "מתעדכן…"; ≥ 8 s → slow text with the saved time
+  (`dataUpdatedAt`); success with changes (`diffNotes`: new/changed `updatedAt`/removed) →
+  "עודכן · N שינויים" for 2.5 s; success with 0 changes after the pill was visible → "הכל מעודכן"
+  2.5 s; non-network failure after it was visible → "לא הצלחנו לעדכן" + retry, 6 s. Hidden while
+  offline (the banner owns that). `noteStore` Meta keeps `syncedAt` (optional, `VERSION` stays 1);
+  restored notes get `dataUpdatedAt = syncedAt`, still stale. Only the non-syncing states are in
+  the `aria-live` region.
+- **Fresh highlight** (`NoteList` → `NoteCard fresh`): notes in the last *background* sync's
+  `changedIds` get a one-time `--color-accent-soft` → card background fade (1.2 s, `.note-fresh`;
+  colour only, so reduced motion keeps it). `NoteList` clears the flag 1.5 s after the result's `at`.
 
 ## Android
 

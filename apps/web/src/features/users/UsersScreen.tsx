@@ -5,6 +5,7 @@ import { ApiRequestError } from '../../lib/api';
 import { NavBar } from '../../ui/NavBar';
 import { Icon } from '../../ui/Icon';
 import { Loading } from '../../ui/Loading';
+import { Notice } from '../../ui/Notice';
 
 const KNOWN_ERRORS = ['exists', 'invalid_email', 'last_admin', 'cannot_change_self'];
 
@@ -74,17 +75,9 @@ export function UsersScreen({ onBack }: { onBack: () => void }) {
         </div>
       </form>
 
-      {error && (
-        <p role="alert" className="notice notice-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice tone="danger">{error}</Notice>}
       {users.isPending && <Loading label={t('users.loading')} />}
-      {users.isError && (
-        <p role="alert" className="notice notice-danger">
-          {t('users.errors.generic')}
-        </p>
-      )}
+      {users.isError && <Notice tone="danger">{t('users.errors.generic')}</Notice>}
 
       {users.data && users.data.length > 0 && (
         <ul className="group-list">
