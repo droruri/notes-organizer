@@ -10,7 +10,7 @@ ChatPanel.js 2959
 ImportDialog.js 2807
 NoteFormSettings.js 2281
 workbox-window.prod.es5.js 2250
-TaxonomyScreen.js 2067
+TaxonomyScreen.js 2306
 Sheet.js 1845
 WorkspacesDialog.js 1623
 UsersScreen.js 1417
@@ -19,4 +19,4 @@ rolldown-runtime.js 460
 useExit.js 432
 Segmented.js 325
 Loading.js 252
-TOTAL 241589
+TOTAL 243543
