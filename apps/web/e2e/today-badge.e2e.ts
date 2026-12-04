@@ -44,16 +44,9 @@ for (const [label, viewport] of [
       await expect(today).toContainText('2');
 
       const card = page.locator('ul.gap-3 > li', { hasText: late });
-      for (
-        let i = 0;
-        i < 3 && (await card.locator('.pill-dot', { hasText: 'הושלם' }).count()) === 0;
-        i++
-      ) {
-        await card
-          .getByRole('button', { name: /לביצוע|בתהליך/ })
-          .first()
-          .click();
-      }
+      // Done notes move into the collapsed "הושלם" section, so the card leaves the list.
+      await card.getByRole('button', { name: 'סמן כהושלם' }).click();
+      await expect(card).toHaveCount(0);
       await expect(today).toHaveAccessibleName('היום, משימה אחת');
 
       await openWorkspaces(page);
