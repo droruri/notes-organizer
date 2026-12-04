@@ -1,5 +1,5 @@
 import { ATTACHMENT_MIMES, AttachmentError, type Attachment } from '@notes/shared';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDeleteAttachment, useDownloadAttachment, useUploadAttachment } from '../../api';
 import { ApiRequestError } from '../../lib/api';
@@ -8,17 +8,20 @@ import { FileRow } from './FileRow';
 import { shrinkImage } from './shrinkImage';
 import { Thumbnail } from './Thumbnail';
 
-type Pending = { key: number; name: string; error: string | null };
+type Pending = { key: number; name: string; file: File; error: string | null };
 
 /** A note's files: tap one to download it; `editable` adds the "Add file" button. */
 export function Attachments({
   noteId,
   attachments,
   editable,
+  initialFiles,
 }: {
   noteId: string;
   attachments: Attachment[];
   editable: boolean;
+  /** Files handed over from compose (a share); uploaded once on mount. */
+  initialFiles?: File[] | undefined;
 }) {
   const { t } = useTranslation();
   const upload = useUploadAttachment();
@@ -46,25 +49,41 @@ export function Attachments({
     return t(`attachments.errors.${code?.success ? code.data : 'failed'}`);
   }
 
-  async function onPick(e: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
+  async function uploadOne(key: number, file: File) {
+    patch(key, null);
+    try {
+      const attachment = await upload.mutateAsync({ noteId, file: await shrinkImage(file) });
+      setAdded((a) => [...a, attachment]);
+      setPending((p) => p.filter((r) => r.key !== key));
+    } catch (err) {
+      patch(key, messageFor(err));
+    }
+  }
+
+  async function uploadFiles(files: File[]) {
     const queued = files.map((file) => ({ key: nextKey.current++, file }));
     setPending((p) => [
       ...p,
-      ...queued.map((q) => ({ key: q.key, name: q.file.name, error: null })),
+      ...queued.map((q) => ({ key: q.key, name: q.file.name, file: q.file, error: null })),
     ]);
     // One at a time; a failure stays on its own row and the rest continue.
-    for (const { key, file } of queued) {
-      try {
-        const attachment = await upload.mutateAsync({ noteId, file: await shrinkImage(file) });
-        setAdded((a) => [...a, attachment]);
-        setPending((p) => p.filter((r) => r.key !== key));
-      } catch (err) {
-        patch(key, messageFor(err));
-      }
-    }
+    for (const { key, file } of queued) await uploadOne(key, file);
   }
+
+  function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    return uploadFiles(files);
+  }
+
+  // Run once per mount, even when StrictMode runs the effect twice.
+  const initialRan = useRef(false);
+  useEffect(() => {
+    if (initialRan.current || !initialFiles || initialFiles.length === 0) return;
+    initialRan.current = true;
+    void uploadFiles(initialFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function remove(a: Attachment) {
     if (confirming !== a.id) {
@@ -148,9 +167,18 @@ export function Attachments({
               {r.error === null ? (
                 <span className="sr-only">{t('attachments.uploading')}</span>
               ) : (
-                <span role="alert" className="text-danger">
-                  {r.error}
-                </span>
+                <>
+                  <span role="alert" className="text-danger">
+                    {r.error}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void uploadOne(r.key, r.file)}
+                    className="btn btn-sm shrink-0"
+                  >
+                    {t('attachments.retry')}
+                  </button>
+                </>
               )}
             </li>
           ))}

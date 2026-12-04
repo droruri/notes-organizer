@@ -48,6 +48,7 @@ export function NoteEditor({
   canReanalyze,
   onDelete,
   attachable,
+  initialFiles,
   workspaces = [],
   today,
 }: {
@@ -65,6 +66,8 @@ export function NoteEditor({
   onDelete?: (() => void) | undefined;
   /** Show the attachments with an "Add file" button; omit for notes that are not stored yet. */
   attachable?: boolean | undefined;
+  /** Files to upload to the note on open (a share from compose). */
+  initialFiles?: File[] | undefined;
   /** Offer the workspace select when there is a choice; omit for notes that are not stored yet. */
   workspaces?: readonly Workspace[] | undefined;
 }) {
@@ -270,7 +273,14 @@ export function NoteEditor({
       )}
       <LinkPreviews body={body} />
       {note.hasAudio && <AudioPlayer noteId={note.id} />}
-      {attachable && <Attachments noteId={note.id} attachments={note.attachments} editable />}
+      {attachable && (
+        <Attachments
+          noteId={note.id}
+          attachments={note.attachments}
+          editable
+          initialFiles={initialFiles}
+        />
+      )}
       {workspaces.length > 1 && (
         <label className="label">
           {t('notes.workspace')}

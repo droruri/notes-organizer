@@ -2,6 +2,8 @@ import { MAX_TITLE_LENGTH } from '@notes/shared';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { NavBar } from '../../ui/NavBar';
+import { checkSharedFiles } from '../share/checkSharedFiles';
+import { SharedFiles } from '../share/SharedFiles';
 import { VoiceRecorder } from './VoiceRecorder';
 
 const inputDir = (value: string) => (value.trim() ? 'auto' : 'rtl');
@@ -19,6 +21,8 @@ export function ComposeForm({
   voiceFailed,
   saveFailed,
   autoRecord,
+  files,
+  onRemoveFile,
   onSuggest,
   onVoice,
   onCancel,
@@ -35,17 +39,21 @@ export function ComposeForm({
   /** Saving to the offline queue failed. */
   saveFailed: boolean;
   autoRecord: boolean;
+  /** Files shared from another app; uploaded after the note is created. */
+  files: readonly File[];
+  onRemoveFile: (file: File) => void;
   onSuggest: () => void;
   onVoice: (audio: Blob) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const needsConnection = !online && checkSharedFiles(files).some((p) => p === null);
   return (
     <form
       className="enter-rise flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!text.trim()) return;
+        if (!text.trim() || needsConnection) return;
         onSuggest();
       }}
     >
@@ -55,7 +63,7 @@ export function ComposeForm({
         action={
           <button
             type="submit"
-            disabled={suggesting || text.trim() === ''}
+            disabled={suggesting || text.trim() === '' || needsConnection}
             className="btn btn-primary min-h-11"
           >
             {suggesting ? (
@@ -101,6 +109,12 @@ export function ComposeForm({
           className="w-full resize-none bg-transparent px-1 py-1 text-[1.0625rem] leading-relaxed outline-none placeholder:text-muted focus-visible:outline-none"
         />
       </div>
+      <SharedFiles files={files} onRemove={onRemoveFile} />
+      {needsConnection && (
+        <p role="status" className="notice notice-info">
+          {t('offline.filesNeedConnection')}
+        </p>
+      )}
       {saveFailed && (
         <p role="alert" className="notice notice-danger">
           {t('offline.saveFailed')}
