@@ -86,6 +86,11 @@ export const NoteList = memo(function NoteList({
     [taxonomy.categories],
   );
   const sentinel = useRef<HTMLLIElement>(null);
+  // One stable array per note, so memoized rows skip re-rendering.
+  const compactCategories = useMemo(
+    () => new Map(notes.map((n) => [n.id, noteCategories(n, categoryOrder)] as const)),
+    [notes, categoryOrder],
+  );
   const more = shown < notes.length;
   useEffect(() => {
     const el = sentinel.current;
@@ -163,7 +168,7 @@ export const NoteList = memo(function NoteList({
             <NoteRow
               key={n.id}
               note={n}
-              categories={noteCategories(n, categoryOrder)}
+              categories={compactCategories.get(n.id) ?? []}
               today={today}
               onOpen={onOpen}
               onStatus={onStatus}

@@ -42,7 +42,7 @@ export const NoteRow = memo(function NoteRow({
   selected = false,
 }: {
   note: Note;
-  /** This note's categories, in taxonomy order (built once per list by `NoteList`). */
+  /** This note's categories, in taxonomy order (memoized per list by `NoteList`). */
   categories: Category[];
   today: string;
   onOpen: (note: Note) => void;
@@ -100,7 +100,7 @@ export const NoteRow = memo(function NoteRow({
       {progress && (
         <span className="flex shrink-0 items-center gap-1 text-sm text-muted">
           <Icon name="check" size={13} />
-          <span className="sr-only">{t('notes.checklist.progress')}: </span>
+          <span className="sr-only">{t('notes.checklist.progress')}</span>
           <span className="tabular-nums">
             {progress.done}/{progress.total}
           </span>
@@ -110,9 +110,9 @@ export const NoteRow = memo(function NoteRow({
         <span
           className={`pill shrink-0 ${overdue ? 'bg-danger-soft text-danger' : 'bg-transparent text-muted'}`}
         >
-          <span className="sr-only">{t('notes.dueDate')}: </span>
+          <span className="sr-only">{t('notes.dueDate')}</span>
           {formatDate(note.dueDate, i18n.language)}
-          {overdue && <span className="sr-only"> · {t('notes.overdue')}</span>}
+          {overdue && <span className="sr-only">{t('notes.overdue')}</span>}
         </span>
       )}
       {category && (
