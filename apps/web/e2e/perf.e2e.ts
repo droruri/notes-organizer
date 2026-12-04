@@ -32,7 +32,9 @@ async function seedNotes(page: Page) {
           headers,
           body: JSON.stringify({ body, clientId: crypto.randomUUID(), today, locale: 'he' }),
         });
+        if (!created.ok) throw new Error(`seed POST /notes failed: ${created.status}`);
         const { note } = await created.json();
+        if (typeof note?.id !== 'string') throw new Error('seed POST /notes: no note id');
         await fetch(`${api}/notes/${note.id}`, {
           method: 'PATCH',
           headers,
@@ -67,15 +69,18 @@ test('interaction timings on ~300 notes', async ({ page }) => {
   });
   const list = await page.evaluate(() => performance.now());
   await page.waitForFunction(() => document.querySelectorAll('ul.gap-3 > li').length >= 50);
+  // Resolves with the last LCP entry's start time, or null if the browser reported none in the window.
   const lcp = await page.evaluate(
     () =>
-      new Promise<number>((resolve) => {
+      new Promise<number | null>((resolve) => {
+        let last: number | null = null;
         new PerformanceObserver((l) => {
-          const last = l.getEntries().at(-1);
-          resolve(last ? last.startTime : 0);
+          last = l.getEntries().at(-1)?.startTime ?? last;
         }).observe({ type: 'largest-contentful-paint', buffered: true });
+        setTimeout(() => resolve(last), 1000);
       }),
   );
+  if (lcp === null) throw new Error('no largest-contentful-paint entry recorded');
   report('notes-list-first-card', list);
   report('notes-list-lcp', lcp);
   expect(list).toBeLessThan(CEILING_MS.list);
