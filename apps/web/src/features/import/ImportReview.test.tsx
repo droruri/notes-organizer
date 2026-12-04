@@ -48,7 +48,7 @@ beforeAll(async () => {
   await i18n.changeLanguage('en');
 });
 
-function show(onConfirm = vi.fn()) {
+function show(onConfirm = vi.fn(), onCancel = vi.fn()) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -59,7 +59,7 @@ function show(onConfirm = vi.fn()) {
         busy={false}
         failed={false}
         onConfirm={onConfirm}
-        onCancel={vi.fn()}
+        onCancel={onCancel}
       />
     </QueryClientProvider>,
   );
@@ -117,7 +117,9 @@ describe('ImportReview', () => {
 
   it('edits a row in the editor and confirms the edited body', async () => {
     const onConfirm = show();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement);
+    const [edit] = screen.getAllByRole('button', { name: 'Edit' });
+    if (!edit) throw new Error('no Edit button');
+    fireEvent.click(edit);
     const box = await screen.findByDisplayValue('wash up');
     fireEvent.change(box, { target: { value: 'wash the car' } });
     fireEvent.click(screen.getByRole('button', { name: /^(Save|Done|Apply)/ }));
@@ -128,16 +130,7 @@ describe('ImportReview', () => {
 
   it('calls onCancel', () => {
     const onCancel = vi.fn();
-    render(
-      <ImportReview
-        proposal={proposal}
-        taxonomy={{ categories: [] }}
-        busy={false}
-        failed={false}
-        onConfirm={vi.fn()}
-        onCancel={onCancel}
-      />,
-    );
+    show(vi.fn(), onCancel);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalled();
   });

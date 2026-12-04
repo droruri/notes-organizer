@@ -2,7 +2,7 @@ import type { ImportConfirm, ImportProposal, Note, Suggestion, Taxonomy } from '
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteEditor } from '../notes/NoteEditor';
-import { buildConfirm, categoryKey, namesOf, tagKey, type Row } from './proposal';
+import { buildConfirm, categoryKey, namesOf, tagKey, tagLabel, type Row } from './proposal';
 import { Notice } from '../../ui/Notice';
 import { ExclusionList } from './ExclusionList';
 import { ImportRow } from './ImportRow';
@@ -95,11 +95,6 @@ export function ImportReview({
 
   const names = namesOf(rows);
   const unreadNotes = rows.filter((r, i) => selected.has(i) && r.suggestion.unreadLinks.length > 0);
-  const label = (tag: (typeof names.tags)[number]) =>
-    'categoryId' in tag
-      ? `${tag.name} · ${taxonomy.categories.find((c) => c.id === tag.categoryId)?.name ?? ''}`
-      : `${tag.name} · ${tag.categoryName}`;
-
   return (
     <section className="flex flex-col gap-4">
       {unreadNotes.length > 0 && (
@@ -119,7 +114,7 @@ export function ImportReview({
       />
       <ExclusionList
         legend={t('import.newTags')}
-        items={names.tags.map((tag) => ({ key: tagKey(tag), label: label(tag) }))}
+        items={names.tags.map((tag) => ({ key: tagKey(tag), label: tagLabel(tag, taxonomy) }))}
         excluded={excludedTags}
         onChange={setExcludedTags}
       />

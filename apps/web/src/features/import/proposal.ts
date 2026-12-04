@@ -1,4 +1,4 @@
-import type { ImportConfirm, ImportProposal, NewTag, Suggestion } from '@notes/shared';
+import type { ImportConfirm, ImportProposal, NewTag, Suggestion, Taxonomy } from '@notes/shared';
 
 // Pure helpers for the import review: derive the name lists from the rows, build the confirm body.
 
@@ -21,6 +21,13 @@ export function namesOf(rows: Row[]): { categories: string[]; tags: NewTag[] } {
 }
 
 export type Excluded = { categories: ReadonlySet<string>; tags: ReadonlySet<string> };
+
+/** "Tag · Category" label; an existing category is looked up by id. */
+export function tagLabel(tag: NewTag, taxonomy: Taxonomy): string {
+  return 'categoryId' in tag
+    ? `${tag.name} · ${taxonomy.categories.find((c) => c.id === tag.categoryId)?.name ?? ''}`
+    : `${tag.name} · ${tag.categoryName}`;
+}
 
 /** A tag under a new category needs that category to be chosen. */
 const tagAllowed = (tag: NewTag, excluded: Excluded) =>
