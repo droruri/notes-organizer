@@ -111,8 +111,6 @@ const QUICK_ICONS: Record<QuickAction, { icon: 'layers' | 'mic' | 'upload' }> = 
 const isPushed = (to: string) =>
   to === ROUTES.compose || to === ROUTES.review || to.startsWith(notePath(''));
 
-/** The client's local date as YYYY-MM-DD. */
-
 /** Key-order-independent equality for two filters (their values are plain JSON). */
 function sameFilter(a: NoteFilter, b: NoteFilter): boolean {
   const canon = (f: NoteFilter) =>
