@@ -111,7 +111,7 @@ features/offline/   outbox.ts (localStorage + idb-keyval), useOnline, OfflineBan
 features/share/     shareTarget.ts.
 ```
 
-React Router: one path per screen; the share target is a query string read on load.
+React Router: one path per screen; a share is stashed by the service worker and read on load.
 
 Reuse from `~/WebstormProjects/my-holy-attractions-map` (adapt, don't import): `apps/api/src/auth.ts`,
 `apps/api/src/llm/provider.ts` (port + fake), `apps/web/src/features/auth/*`,
@@ -369,8 +369,13 @@ and Re-analyze are the safety net.
   links that were not read. After import, filter 'Links not read' and press Re-analyze on each."),
   those rows show the chip, and the toast after confirm repeats the count with a "Show them"
   button that applies the filter.
-- **Share target:** manifest `share_target` (GET, `title`/`text`/`url` params); on load the app
-  reads them, clears the URL, and opens the NoteEditor with the shared text.
+- **Share target:** manifest `share_target` (POST multipart to `/share-target`: `title`/`text`/`url`
+  + `files`). `public/share-sw.js` (imported by the Workbox worker) stashes the share in Cache
+  Storage `share-inbox` (`/share-inbox/meta` JSON + `/share-inbox/file/<i>`, max 20 files, a new
+  share replaces the old) and answers 303 → `/new`. `features/share/shareTarget.ts` reads the stash
+  (Zod-parsed); a legacy GET launch (`/?text=…`) is written into the same stash. `NotesScreen`
+  opens compose prefilled when a share is pending, also after sign-in; the stash is cleared on
+  create, cancel and sign-out.
 - All UI text from `locales/he.json` / `en.json`; Hebrew is default; `dir` follows the language.
 
 ## Offline
