@@ -17,9 +17,32 @@
   "maskableIconUrl": "https://notes-web.pages.dev/icon-maskable-512.png",
   "webManifestUrl": "https://notes-web.pages.dev/manifest.webmanifest",
   "shareTarget": {
-    "action": "/",
-    "method": "GET",
-    "params": { "title": "title", "text": "text", "url": "url" }
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "application/pdf",
+            "text/plain",
+            "text/csv",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "image/*"
+          ]
+        }
+      ]
+    }
   },
   "appVersionName": "1.0.0",
   "appVersionCode": 1,

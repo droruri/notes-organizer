@@ -3,6 +3,7 @@ import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { meKeys, meQueryOptions } from '../../api';
 import { ApiNetworkError, ApiRequestError } from '../../lib/api';
+import { clearShare } from '../share/shareTarget';
 import { clearCache } from '../../lib/queryPersist';
 import { auth, forgetStoredSession, storedUserId } from '../../lib/supabase';
 import { AuthContext, type AuthState } from './authContext';
@@ -41,6 +42,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Any way of ending up signed out wipes the cached notes (memory and disk).
   const signedOut = useCallback(() => {
+    // A share stashed while signed out must survive the sign-in; only a signed-in user ending
+    // their session drops it.
+    if (userId.current !== null) void clearShare();
     access.current = null;
     userId.current = null;
     clearLastAccess();
@@ -129,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signedOut();
       return;
     }
+    void clearShare();
     await clearCache(queryClient);
   };
 

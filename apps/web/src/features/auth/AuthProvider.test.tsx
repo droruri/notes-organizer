@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   stored: null as string | null,
   signOutResult: { error: null } as { error: unknown },
   forget: vi.fn(),
+  clearShare: vi.fn(async () => {}),
   client: null as null | { getQueryCache: () => { clear: () => void } },
 }));
 
@@ -27,6 +28,7 @@ vi.mock('@tanstack/react-query', async (orig) => {
 // Only the IndexedDB store is faked; clearCache runs for real and must delete the stored key.
 vi.mock('idb-keyval', () => ({ del: h.del, get: vi.fn(), set: vi.fn() }));
 
+vi.mock('../share/shareTarget', () => ({ clearShare: h.clearShare }));
 vi.mock('../../lib/supabase', () => ({
   auth: () => ({
     onAuthStateChange: (cb: Listener) => {
@@ -214,6 +216,32 @@ describe('AuthProvider', () => {
     await fire('SIGNED_OUT', null);
     expect(h.clear).toHaveBeenCalledTimes(2);
     expect(h.del).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops the share stash on sign-out, but not on boot while signed out', async () => {
+    h.me.mockResolvedValue({ isAdmin: false });
+    h.clearShare.mockClear();
+    const grabbed: { signOut: () => Promise<void> } = { signOut: async () => {} };
+    function Grab() {
+      const auth = useAuth();
+      useEffect(() => {
+        grabbed.signOut = auth.signOut;
+      });
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <Grab />
+      </AuthProvider>,
+    );
+    // Boot with no session: a share stashed while signed out must survive until sign-in.
+    await fire('INITIAL_SESSION', null);
+    expect(h.clearShare).not.toHaveBeenCalled();
+    await fire('SIGNED_IN', session);
+    await act(async () => {
+      await grabbed.signOut();
+    });
+    expect(h.clearShare).toHaveBeenCalled();
   });
 
   it('a different user signing in on the same device clears the previous cache', async () => {

@@ -1,5 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+// Relative on purpose: this config is loaded by Node's ESM loader, which can't resolve the
+// extensionless TS imports inside the `@notes/shared` source.
+import { ATTACHMENT_MIMES } from '../../packages/shared/src/attachments';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vite-plus';
 
@@ -14,8 +17,9 @@ export default defineConfig({
       // Keep the Google Font (IBM Plex Sans Hebrew) available offline. The lazy screen chunks
       // are precached by the default globPatterns.
       workbox: {
-        // Push + notificationclick handlers live in public/push-sw.js.
-        importScripts: ['push-sw.js'],
+        // Push + notificationclick handlers live in public/push-sw.js, the share-target POST in
+        // public/share-sw.js.
+        importScripts: ['push-sw.js', 'share-sw.js'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
@@ -53,9 +57,15 @@ export default defineConfig({
           },
         ],
         share_target: {
-          action: '/',
-          method: 'GET',
-          params: { title: 'title', text: 'text', url: 'url' },
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [{ name: 'files', accept: [...ATTACHMENT_MIMES, 'image/*'] }],
+          },
         },
       },
     }),

@@ -57,7 +57,7 @@ import {
   type OutboxEntry,
 } from '../offline/outbox';
 import { reportNetworkFailure, useOnline } from '../offline/useOnline';
-import { clearSharedNote, peekSharedNote } from '../share/shareTarget';
+import { clearShare, readShare } from '../share/shareTarget';
 import { ROUTES, editPath, notePath, useGoBack } from '../shell/routes';
 import { Loading } from '../../ui/Loading';
 import { Icon } from '../../ui/Icon';
@@ -128,9 +128,6 @@ export function NotesScreen({
   onWorkspaces?: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  // A share from another app opens the add-note editor with the shared text.
-  const [shared] = useState(peekSharedNote);
-  useEffect(clearSharedNote, []);
   const navigate = useNavigate();
   const goBack = useGoBack();
   const [titleSentinel, titleCollapsed] = useScrolledPast<HTMLDivElement>();
@@ -156,8 +153,23 @@ export function NotesScreen({
   };
   // History state is untrusted: only a well-formed `{ record: true }` auto-starts the recorder.
   const autoRecord = z.object({ record: z.literal(true) }).safeParse(state).success;
-  const [text, setText] = useState(shared ?? '');
+  const [text, setText] = useState('');
   const [title, setTitle] = useState('');
+  // A share from another app (kept across sign-in) opens the add-note editor with the shared text.
+  // The stash stays until the note is created, compose is cancelled, or the user signs out.
+  useEffect(() => {
+    let live = true;
+    void readShare().then((share) => {
+      if (!live || !share) return;
+      if (share.text !== undefined) setText((current) => current || (share.text ?? ''));
+      if (pathname !== ROUTES.compose) open(ROUTES.compose, true);
+    });
+    return () => {
+      live = false;
+    };
+    // Once per mount: the pending share is read when the screen first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const notes = useNotes();
   const taxonomy = useTaxonomy();
   const settings = useSettings();
@@ -238,6 +250,7 @@ export function NotesScreen({
   /** The draft is ready: review it. From compose it replaces the page, so back returns to the list. */
   const onDraft = async (draft: NoteCreated, fromCompose = true) => {
     clearErrors();
+    void clearShare();
     open(ROUTES.review, fromCompose, draft);
   };
   const online = useOnline();
@@ -278,6 +291,7 @@ export function NotesScreen({
     setOutbox(readOutbox());
     toasts.current?.showOffline(ok ? 'saved' : 'failed');
     if (ok) {
+      void clearShare();
       setText('');
       setTitle('');
       goBack();
@@ -427,7 +441,10 @@ export function NotesScreen({
           ? sendVoice(audio, title, crypto.randomUUID())
           : void saveOffline('', audio, undefined, title)
       }
-      onCancel={goBack}
+      onCancel={() => {
+        void clearShare();
+        goBack();
+      }}
     />
   );
   const pickPlaceholder = (

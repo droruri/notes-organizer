@@ -15,6 +15,13 @@ vi.mock('../../lib/noteStore', async () => {
   const { api } = await import('../../lib/api');
   return { syncNotes: () => api.notes() };
 });
+const share = vi.hoisted(() => ({
+  read: vi.fn(
+    async (): Promise<{ text: string | undefined; files: File[] } | undefined> => undefined,
+  ),
+  clear: vi.fn(async () => {}),
+}));
+vi.mock('../share/shareTarget', () => ({ readShare: share.read, clearShare: share.clear }));
 import { i18n } from '../../lib/i18n';
 import { readOutbox } from '../offline/outbox';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -22,6 +29,8 @@ import { NotesScreen } from './NotesScreen';
 import { parseRecent, recordOpen } from './recent';
 
 beforeEach(async () => {
+  share.read.mockClear();
+  share.clear.mockClear();
   await i18n.changeLanguage('en');
   localStorage.clear();
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
@@ -76,6 +85,49 @@ describe('NotesScreen offline with no loaded data', () => {
     if (!form) throw new Error('compose form not found');
     fireEvent.submit(form);
     await waitFor(() => expect(readOutbox().map((e) => e.body)).toEqual(['buy milk']));
+  });
+});
+
+describe('NotesScreen with a pending share', () => {
+  const setup = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<NotesScreen />}>
+              <Route path="new" element={null} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+
+  it('opens compose prefilled with the shared text', async () => {
+    share.read.mockResolvedValueOnce({ text: 'shared text', files: [] });
+    setup();
+    expect(await screen.findByDisplayValue('shared text')).toBeTruthy();
+    expect(share.clear).not.toHaveBeenCalled();
+  });
+
+  it('clears the stash when compose is cancelled', async () => {
+    share.read.mockResolvedValueOnce({ text: 'shared text', files: [] });
+    setup();
+    await screen.findByDisplayValue('shared text');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(share.clear).toHaveBeenCalled();
+  });
+
+  it('clears the stash once the note is created', async () => {
+    share.read.mockResolvedValueOnce({ text: 'shared text', files: [] });
+    setup();
+    const field = await screen.findByDisplayValue('shared text');
+    const form = field.closest('form');
+    if (!form) throw new Error('compose form not found');
+    fireEvent.submit(form);
+    await waitFor(() => expect(readOutbox().map((e) => e.body)).toEqual(['shared text']));
+    expect(share.clear).toHaveBeenCalled();
   });
 });
 
