@@ -5,16 +5,13 @@ import {
   MAX_TITLE_LENGTH,
   isSnoozed,
   Urgency,
-  raiseImportance,
-  type ChecklistItem,
   type Note,
   type NoteEdit,
-  type NoteStatus,
   type Suggestion,
   type Taxonomy,
   type Workspace,
 } from '@notes/shared';
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnalyzeNote, useSettings } from '../../api';
 import { apiLocale, localToday } from '../../lib/i18n';
@@ -24,16 +21,15 @@ import { useSlow } from '../../ui/useSlow';
 import { Attachments } from '../attachments/Attachments';
 import { AudioPlayer } from './AudioPlayer';
 import { ChecklistEdit } from './ChecklistItems';
-import { checklistProgress, linesToItems, nonEmptyItems, toChecklist } from './checklist';
+import { checklistProgress, linesToItems } from './checklist';
 import { ChoiceField } from './ChoiceField';
 import { LinkPreviews } from './LinkPreview';
 import { UnreadLinkChips } from './UnreadLinkChips';
 import { StatusSelect } from './StatusSelect';
 import { formatDate, updatedDate } from './formatDate';
-import { isoToLocalInput, localInputToIso } from './remindAt';
+import { draftReducer, initDraft, toEdit } from './noteDraft';
 import { SnoozeSheet } from './SnoozeSheet';
-import { pickedFrom } from './picked';
-import { TaxonomyPicker, type Picked } from './TaxonomyPicker';
+import { TaxonomyPicker } from './TaxonomyPicker';
 import { Notice } from '../../ui/Notice';
 
 const field = 'field';
@@ -75,13 +71,11 @@ export function NoteEditor({
 }) {
   const { t, i18n } = useTranslation();
   const updated = updatedDate(note.createdAt, note.updatedAt, i18n.language);
-  const [title, setTitle] = useState(note.title ?? '');
-  const [body, setBody] = useState(note.body);
-  const [items, setItems] = useState<ChecklistItem[]>(note.checklist);
-  const [undoBody, setUndoBody] = useState<string | null>(null);
-  const [aiChecklist, setAiChecklist] = useState(suggestion.checklist);
+  const [d, dispatch] = useReducer(draftReducer, { note, suggestion }, initDraft);
+  const { title, body, items, undoBody, workspaceId, picked, unreadLinks, dueDate } = d;
+  const { snoozedUntil, remind, importance, importanceHint, urgency, status, tracksStatus } = d;
   // Claude's items win over the body's own lines; the body changes only on tap.
-  const bodyItems = aiChecklist.length >= 2 ? aiChecklist : linesToItems(body);
+  const bodyItems = d.aiChecklist.length >= 2 ? d.aiChecklist : linesToItems(body);
   const canChecklist =
     undoBody === null && checklistProgress(body) === null && bodyItems.length >= 2;
   const slow = useSlow(busy);
@@ -93,58 +87,19 @@ export function NoteEditor({
   ).length;
   // Any field Claude filled in counts; comparing JSON would depend on key order.
   const {
-    workspaceId: suggestedWorkspace,
-    tracksStatus: suggestedTracks,
+    workspaceId: _workspace,
+    tracksStatus: _tracks,
     checklist: _checklist,
     ...content
   } = suggestion;
   const hasSuggestion = Object.values(content).some((v) =>
     Array.isArray(v) ? v.length > 0 : v !== null && v !== '',
   );
-  const [workspaceId, setWorkspaceId] = useState(suggestedWorkspace ?? note.workspaceId);
-  const [picked, setPicked] = useState<Picked>(pickedFrom(suggestion));
-  const [unreadLinks, setUnreadLinks] = useState(suggestion.unreadLinks);
-  const [dueDate, setDueDate] = useState(suggestion.dueDate ?? '');
-  const [snoozedUntil, setSnoozedUntil] = useState(note.snoozedUntil);
-  const [remind, setRemind] = useState(isoToLocalInput(note.remindAt));
   const [snoozing, setSnoozing] = useState(false);
-  const [importance, setImportance] = useState<Importance | null>(suggestion.importance);
-  // Name of the category that raised importance; cleared when the field is changed by hand.
-  const [importanceHint, setImportanceHint] = useState<string | null>(null);
-  const [urgency, setUrgency] = useState<Urgency | null>(suggestion.urgency);
-
-  const [status, setStatus] = useState<NoteStatus>(
-    note.status === 'draft' || note.status === null ? 'todo' : note.status,
-  );
-  // Review starts from the AI's guess, edit from whether the note has a status.
-  const [tracksStatus, setTracksStatus] = useState(
-    note.status === 'draft' ? suggestedTracks : note.status !== null,
-  );
   const analyze = useAnalyzeNote();
   const analyzing = analyze.isPending;
   const slowReanalyze = useSlow(analyzing);
   const analyzeFailed = analyze.isError;
-
-  /** Only categories added by this change (directly or via a tag) can raise importance. */
-  const changePicked = (next: Picked) => {
-    const tagCategory = (id: string) =>
-      taxonomy.categories.find((c) => c.tags.some((tg) => tg.id === id))?.id;
-    const added = [
-      ...next.categoryIds.filter((id) => !picked.categoryIds.includes(id)),
-      ...next.tagIds
-        .filter((id) => !picked.tagIds.includes(id))
-        .map(tagCategory)
-        .filter((id): id is string => id !== undefined),
-    ];
-    setPicked(next);
-    const raised = raiseImportance(importance, added, taxonomy);
-    if (raised === importance) return;
-    setImportance(raised);
-    setImportanceHint(
-      taxonomy.categories.find((c) => added.includes(c.id) && c.importance === raised)?.name ??
-        null,
-    );
-  };
 
   /** Fill the fields with a fresh suggestion; nothing is saved until Submit. */
   const reanalyze = () =>
@@ -157,37 +112,12 @@ export function NoteEditor({
         },
       },
       {
-        onSuccess: (next) => {
-          // Functional update: a title typed while the AI ran must not be overwritten.
-          setTitle((cur) => (cur.trim() ? cur : (next.title ?? '')));
-          setPicked(pickedFrom(next));
-          setAiChecklist(next.checklist);
-          setUnreadLinks(next.unreadLinks);
-          if (next.workspaceId) setWorkspaceId(next.workspaceId);
-          if (note.status === 'draft') setTracksStatus(next.tracksStatus);
-          setDueDate(next.dueDate ?? '');
-          setImportance(next.importance);
-          setImportanceHint(null);
-          setUrgency(next.urgency);
-        },
+        onSuccess: (next) =>
+          dispatch({ type: 'applySuggestion', suggestion: next, isDraft: note.status === 'draft' }),
       },
     );
 
-  const submit = () =>
-    onSubmit({
-      title: title.trim() || null,
-      body,
-      checklist: nonEmptyItems(items),
-      ...picked,
-      dueDate: dueDate || null,
-      ...(snoozedUntil !== note.snoozedUntil ? { snoozedUntil } : {}),
-      ...(remind !== isoToLocalInput(note.remindAt) ? { remindAt: localInputToIso(remind) } : {}),
-      importance,
-      urgency,
-      status: tracksStatus ? status : null,
-      unreadLinks,
-      ...(workspaces.length > 1 ? { workspaceId } : {}),
-    });
+  const submit = () => onSubmit(toEdit(d, note, { multiWorkspace: workspaces.length > 1 }));
 
   return (
     <form
@@ -231,7 +161,7 @@ export function NoteEditor({
           {t('notes.noteTitle')}
           <input
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => dispatch({ type: 'title', value: e.target.value })}
             maxLength={MAX_TITLE_LENGTH}
             dir="auto"
             className={`${field} text-fg`}
@@ -242,15 +172,7 @@ export function NoteEditor({
         <button
           type="button"
           className="btn btn-sm self-start"
-          onClick={() => {
-            if (undoBody !== null) {
-              setBody(undoBody);
-              setUndoBody(null);
-            } else {
-              setUndoBody(body);
-              setBody(toChecklist(bodyItems));
-            }
-          }}
+          onClick={() => dispatch({ type: 'toggleChecklistConversion', items: bodyItems })}
         >
           {undoBody !== null
             ? t('notes.checklist.undo')
@@ -261,13 +183,13 @@ export function NoteEditor({
         {t('notes.body')}
         <textarea
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => dispatch({ type: 'body', value: e.target.value })}
           rows={5}
           dir="auto"
           className={`${field} text-[1.0625rem] text-fg`}
         />
       </label>
-      <ChecklistEdit items={items} onChange={setItems} />
+      <ChecklistEdit items={items} onChange={(value) => dispatch({ type: 'items', value })} />
       {unreadLinks.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <UnreadLinkChips links={unreadLinks} />
@@ -288,7 +210,7 @@ export function NoteEditor({
           {t('notes.workspace')}
           <select
             value={workspaceId}
-            onChange={(e) => setWorkspaceId(e.target.value)}
+            onChange={(e) => dispatch({ type: 'workspace', value: e.target.value })}
             className={`${field} text-fg`}
           >
             {workspaces.map((w) => (
@@ -306,19 +228,27 @@ export function NoteEditor({
             <input
               type="datetime-local"
               value={remind}
-              onChange={(e) => setRemind(e.target.value)}
+              onChange={(e) => dispatch({ type: 'remind', value: e.target.value })}
               className={`${field} text-fg`}
             />
           </label>
           {remind !== '' && (
-            <button type="button" onClick={() => setRemind('')} className="btn btn-sm">
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'remind', value: '' })}
+              className="btn btn-sm"
+            >
               {t('notes.clearRemind')}
             </button>
           )}
         </div>
       )}
       {!hidden.has('categories') && (
-        <TaxonomyPicker taxonomy={taxonomy} value={picked} onChange={changePicked} />
+        <TaxonomyPicker
+          taxonomy={taxonomy}
+          value={picked}
+          onChange={(next) => dispatch({ type: 'pick', next, taxonomy })}
+        />
       )}
       {gridCols > 0 && (
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))]">
@@ -328,7 +258,7 @@ export function NoteEditor({
               <input
                 type="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
+                onChange={(e) => dispatch({ type: 'dueDate', value: e.target.value })}
                 className={`${field} text-fg`}
               />
             </label>
@@ -345,10 +275,7 @@ export function NoteEditor({
               display={noteForm.importance.display}
               hiddenValues={noteForm.importance.hiddenValues}
               value={importance}
-              onChange={(v) => {
-                setImportance(v);
-                setImportanceHint(null);
-              }}
+              onChange={(value) => dispatch({ type: 'importance', value })}
             >
               {importanceHint && (
                 <span className="text-sm font-normal text-muted">
@@ -369,7 +296,7 @@ export function NoteEditor({
               display={noteForm.urgency.display}
               hiddenValues={noteForm.urgency.hiddenValues}
               value={urgency}
-              onChange={setUrgency}
+              onChange={(value) => dispatch({ type: 'urgency', value })}
             />
           )}
         </div>
@@ -380,7 +307,7 @@ export function NoteEditor({
           type="checkbox"
           role="switch"
           checked={tracksStatus}
-          onChange={(e) => setTracksStatus(e.target.checked)}
+          onChange={(e) => dispatch({ type: 'tracksStatus', value: e.target.checked })}
           className="ms-auto h-5 w-9 accent-[var(--accent)]"
         />
       </label>
@@ -389,7 +316,7 @@ export function NoteEditor({
           status={status}
           hiddenValues={noteForm.status.hiddenValues}
           onChange={(next) => {
-            if (next) setStatus(next);
+            if (next) dispatch({ type: 'status', value: next });
           }}
         />
       )}
@@ -429,7 +356,7 @@ export function NoteEditor({
           snoozedUntil={snoozedUntil}
           onClose={() => setSnoozing(false)}
           onPick={(day) => {
-            setSnoozedUntil(day);
+            dispatch({ type: 'snoozedUntil', value: day });
             setSnoozing(false);
           }}
         />
