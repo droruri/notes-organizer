@@ -345,6 +345,13 @@ and Re-analyze are the safety net.
   (categories, tags, status, importance, urgency, created and due date ranges, "Links not read";
   deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), a Comfortable / Compact density choice next to it (saved on the device in `localStorage` key `listDensity`, so it works offline; a missing or invalid value is Comfortable), list of `NoteCard`s (or `NoteRow`s when Compact) (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
   add-note button (text / record), chat button. Drafts sit at the top with a "draft" badge.
+- **Board view:** `/?view=board` (any other `view` value is the list; `today` is Today) shows the
+  list's filtered, sorted notes by status. A List / Board `Segmented` under the search block
+  switches with `replace`; it is hidden in Today. `BoardList` drops drafts and status-less notes
+  and splits To do / In progress / Done (In progress is omitted when hidden in settings and
+  unused). By container width: narrow is one column with a sticky status switch whose labels carry
+  counts; `@3xl` is the columns side by side. Rows are compact `NoteRow`s; the row's status mark
+  moves a task. `Panes` `wide` makes the list span the area while no note is open.
 - **Today view:** `/?view=today` (Today tab on mobile, sidebar link on desktop) is a mode of the
   main screen: sections Overdue, Due today, In progress, Next 7 days (grouped by date), and a closed row "To do, no date (N)" at the end that lists every non-snoozed `todo` note without a due date, derived on
   the client from the notes already synced. A note shows in the first section it matches; drafts and

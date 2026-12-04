@@ -266,6 +266,14 @@
     "reader": "תצוגת קריאה",
     "original": "פתיחת המקור"
   },
+  "views": { "label": "תצוגה", "list": "רשימה", "board": "לוח" },
+  "board": {
+    "column_one": "{{status}} ({{count}})",
+    "column_two": "{{status}} ({{count}})",
+    "column_other": "{{status}} ({{count}})",
+    "empty": "אין עדיין משימות. פתק עם סטטוס יופיע כאן.",
+    "emptyColumn": "אין כאן כלום."
+  },
   "today": {
     "title": "היום",
     "overdue": "באיחור",
