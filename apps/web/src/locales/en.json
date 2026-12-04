@@ -170,6 +170,11 @@
       "delete": "Delete item",
       "itemText": "Item text",
       "toggle": "Done"
+    },
+    "density": {
+      "label": "Density",
+      "comfortable": "Comfortable",
+      "compact": "Compact"
     }
   },
   "categoryStrip": {

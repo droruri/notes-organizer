@@ -343,7 +343,7 @@ and Re-analyze are the safety net.
   `CHECKLIST_LINE` from `@notes/shared`.
 - **Main screen:** header (language toggle, menu: notes, import, categories & tags, users (admin), sign out), search box, filter sheet
   (categories, tags, status, importance, urgency, created and due date ranges, "Links not read";
-  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), list of `NoteCard`s (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
+  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), a Comfortable / Compact density choice next to it (saved on the device in `localStorage` key `listDensity`, so it works offline; a missing or invalid value is Comfortable), list of `NoteCard`s (or `NoteRow`s when Compact) (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
   add-note button (text / record), chat button. Drafts sit at the top with a "draft" badge.
 - **Today view:** `/?view=today` (Today tab on mobile, sidebar link on desktop) is a mode of the
   main screen: sections Overdue, Due today, In progress, Next 7 days (grouped by date), and a closed row "To do, no date (N)" at the end that lists every non-snoozed `todo` note without a due date, derived on
@@ -354,6 +354,11 @@ and Re-analyze are the safety net.
 - **NoteCard:** body excerpt, created date, due date (red when overdue), importance, urgency,
   status, category and tag chips (deleted ones greyed), link previews, audio player, a
   "link not read" chip per entry in `unreadLinks`.
+- **NoteRow:** the Compact form of a note, used by every list (flat list, Today, the open Done row)
+  in one divided card: a 44px status mark (ring, ring with a dot, check; same label as the card's
+  status button), a one-line title that opens the note, checklist `done/total`, due date (with a
+  screen-reader "Overdue") and the first category (a dot when narrow, a pill from `@lg`). Snooze is
+  not on the row; the note view has a Snooze button that opens the same sheet.
 - **NoteEditor** — one component with four callers: new draft review, edit, outbox item, import
   row. Body, `TaxonomyPicker` (existing chips, alphabetical (Hebrew-aware), Claude's new names with a "new" badge, inline
   create; below `sm` only suggested + selected categories show inline, the rest via a "more categories" bottom-sheet dialog), due date, importance, urgency, status select (any tracked status), link previews,

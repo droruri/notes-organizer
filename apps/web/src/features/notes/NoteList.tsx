@@ -3,9 +3,11 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { Section } from '../../ui/Section';
+import { useDensity } from './density';
 import { useTimeout } from '../../ui/useTimeout';
 import { useNotesSync } from '../offline/syncStatus';
 import { NoteCard } from './NoteCard';
+import { NoteRow } from './NoteRow';
 
 const PAGE = 50;
 /** How long a card counts as fresh after the sync that changed it (the CSS fade is 1.2 s). */
@@ -42,6 +44,7 @@ export const NoteList = memo(function NoteList({
   workspaceNames,
   selectedId,
   foldDone = false,
+  compact: forceCompact = false,
 }: {
   notes: Note[];
   /** Notes exist, but the filter hides all of them. */
@@ -63,8 +66,11 @@ export const NoteList = memo(function NoteList({
   selectedId?: string | undefined;
   /** Put done notes behind one closed "Done (N)" row after the open ones. */
   foldDone?: boolean;
+  /** Render rows whatever the saved density is (the board uses this). */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const compact = useDensity() === 'compact' || forceCompact;
   const { result } = useNotesSync();
   // A result already older than the window when this list mounted must not flash.
   const [mountedAt] = useState(() => Date.now());
@@ -94,6 +100,11 @@ export const NoteList = memo(function NoteList({
     [taxonomy.categories],
   );
   const sentinel = useRef<HTMLLIElement>(null);
+  // One stable array per note, so memoized rows skip re-rendering.
+  const compactCategories = useMemo(
+    () => new Map(notes.map((n) => [n.id, noteCategories(n, categoryOrder)] as const)),
+    [notes, categoryOrder],
+  );
   const more = shown < notes.length;
   useEffect(() => {
     const el = sentinel.current;
@@ -123,6 +134,7 @@ export const NoteList = memo(function NoteList({
           statusPendingId={statusPendingId}
           workspaceNames={workspaceNames}
           selectedId={selectedId}
+          compact={forceCompact}
         />
         <Section title={t('notes.status.done')} count={split.done.length} collapsible>
           <NoteList
@@ -138,6 +150,7 @@ export const NoteList = memo(function NoteList({
             statusPendingId={statusPendingId}
             workspaceNames={workspaceNames}
             selectedId={selectedId}
+            compact={forceCompact}
           />
         </Section>
       </div>
@@ -161,25 +174,41 @@ export const NoteList = memo(function NoteList({
     );
   }
   return (
-    <ul className="flex flex-col gap-3">
-      {notes.slice(0, shown).map((n) => (
-        <NoteCard
-          key={n.id}
-          note={n}
-          taxonomy={taxonomy}
-          categories={noteCategories(n, categoryOrder)}
-          today={today}
-          onOpen={onOpen}
-          onStatus={onStatus}
-          onToggleItem={onToggleItem}
-          onSnooze={onSnooze}
-          hiddenStatuses={hiddenStatuses}
-          statusPending={statusPendingId === n.id}
-          workspaceName={workspaceNames?.get(n.workspaceId)}
-          selected={selectedId === n.id}
-          fresh={freshIds?.has(n.id) ?? false}
-        />
-      ))}
+    <ul className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}>
+      {notes
+        .slice(0, shown)
+        .map((n) =>
+          compact ? (
+            <NoteRow
+              key={n.id}
+              note={n}
+              categories={compactCategories.get(n.id) ?? []}
+              today={today}
+              onOpen={onOpen}
+              onStatus={onStatus}
+              hiddenStatuses={hiddenStatuses}
+              statusPending={statusPendingId === n.id}
+              selected={selectedId === n.id}
+            />
+          ) : (
+            <NoteCard
+              key={n.id}
+              note={n}
+              taxonomy={taxonomy}
+              categories={noteCategories(n, categoryOrder)}
+              today={today}
+              onOpen={onOpen}
+              onStatus={onStatus}
+              onToggleItem={onToggleItem}
+              onSnooze={onSnooze}
+              hiddenStatuses={hiddenStatuses}
+              statusPending={statusPendingId === n.id}
+              workspaceName={workspaceNames?.get(n.workspaceId)}
+              selected={selectedId === n.id}
+              fresh={freshIds?.has(n.id) ?? false}
+            />
+          ),
+        )}
       {more && <li ref={sentinel} aria-hidden className="h-px" />}
     </ul>
   );

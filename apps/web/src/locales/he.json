@@ -171,6 +171,11 @@
       "delete": "מחיקת פריט",
       "itemText": "טקסט הפריט",
       "toggle": "בוצע"
+    },
+    "density": {
+      "label": "צפיפות",
+      "comfortable": "מרווח",
+      "compact": "צפוף"
     }
   },
   "categoryStrip": {
