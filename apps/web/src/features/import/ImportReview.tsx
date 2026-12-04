@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NoteEditor } from '../notes/NoteEditor';
 import { UnreadLinkChips } from '../notes/UnreadLinkChips';
 import { buildConfirm, categoryKey, namesOf, tagKey, type Row } from './proposal';
+import { Notice } from '../../ui/Notice';
 
 const PLACEHOLDER_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -193,11 +194,7 @@ export function ImportReview({
           </div>
         ))}
       </fieldset>
-      {failed && (
-        <p role="alert" className="notice notice-danger">
-          {t('import.confirmError')}
-        </p>
-      )}
+      {failed && <Notice tone="danger">{t('import.confirmError')}</Notice>}
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-bg/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">
         <button
           type="button"

@@ -21,6 +21,7 @@ import { InlineEditForm } from '../../ui/InlineEditForm';
 import { Loading } from '../../ui/Loading';
 import { ColorControl } from './ColorControl';
 import { ImportanceControl } from './ImportanceControl';
+import { Notice } from '../../ui/Notice';
 
 type Kind = 'category' | 'tag';
 /** What the inline form is open for: renaming an item, or adding a tag to a category. */
@@ -129,17 +130,9 @@ export function TaxonomyScreen({
         </button>
       </form>
 
-      {error && (
-        <p role="alert" className="notice notice-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice tone="danger">{error}</Notice>}
       {taxonomy.isPending && <Loading label={t('taxonomy.loading')} />}
-      {taxonomy.isError && (
-        <p role="alert" className="notice notice-danger">
-          {t('taxonomy.errors.generic')}
-        </p>
-      )}
+      {taxonomy.isError && <Notice tone="danger">{t('taxonomy.errors.generic')}</Notice>}
 
       {taxonomy.data && (
         <ul className="group-list">

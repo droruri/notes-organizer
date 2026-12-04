@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
+import { Notice } from '../../ui/Notice';
 
 type Phase = 'idle' | 'recording' | 'recorded';
 type Problem = 'denied' | 'noMic' | 'unsupported' | 'failed';
@@ -177,9 +178,9 @@ export function VoiceRecorder({
         </button>
       )}
       {(problem || failed) && (
-        <p role="alert" className="notice notice-danger w-full">
+        <Notice tone="danger" className="w-full">
           {t(problem ? `voice.${problem}` : 'voice.uploadFailed')}
-        </p>
+        </Notice>
       )}
     </div>
   );

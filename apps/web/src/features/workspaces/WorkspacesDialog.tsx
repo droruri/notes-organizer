@@ -5,6 +5,7 @@ import { useCreateWorkspace, useDeleteWorkspace, useEditWorkspace } from '../../
 import { ApiRequestError } from '../../lib/api';
 import { Icon } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
+import { Notice } from '../../ui/Notice';
 
 /** Bottom sheet: pick the current workspace (a radio list), add one, or rename / make default / delete. */
 export function WorkspacesDialog({
@@ -195,19 +196,11 @@ export function WorkspacesDialog({
                       </div>
                     </div>
                   )}
-                  {rowErr && (
-                    <p role="alert" className="notice notice-danger">
-                      {rowError(edit.error ?? remove.error)}
-                    </p>
-                  )}
+                  {rowErr && <Notice tone="danger">{rowError(edit.error ?? remove.error)}</Notice>}
                 </div>
               );
             })}
-            {loadFailed && (
-              <p role="alert" className="notice notice-danger">
-                {t('workspaces.loadError')}
-              </p>
-            )}
+            {loadFailed && <Notice tone="danger">{t('workspaces.loadError')}</Notice>}
           </div>
           <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line p-4">
             <div className="flex gap-2">
@@ -228,9 +221,9 @@ export function WorkspacesDialog({
               </button>
             </div>
             {add.isError && (
-              <p role="alert" className="notice notice-danger">
+              <Notice tone="danger">
                 {taken ? t('workspaces.nameTaken') : t('workspaces.error')}
-              </p>
+              </Notice>
             )}
           </form>
         </>

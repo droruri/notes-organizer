@@ -33,6 +33,7 @@ import { isoToLocalInput, localInputToIso } from './remindAt';
 import { SnoozeSheet } from './SnoozeSheet';
 import { pickedFrom } from './picked';
 import { TaxonomyPicker, type Picked } from './TaxonomyPicker';
+import { Notice } from '../../ui/Notice';
 
 const field = 'field';
 
@@ -391,11 +392,7 @@ export function NoteEditor({
           }}
         />
       )}
-      {(failed || analyzeFailed) && (
-        <p role="alert" className="notice notice-danger">
-          {t('notes.error')}
-        </p>
-      )}
+      {(failed || analyzeFailed) && <Notice tone="danger">{t('notes.error')}</Notice>}
       {/* Phones: sticky above the safe area. Desktop: a static footer in the pane. */}
       <div className="flex flex-wrap items-center gap-2 border-t border-line py-3 max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:bg-bg/90 max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:backdrop-blur-md">
         {today !== undefined && note.status !== 'draft' && (
