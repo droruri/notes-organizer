@@ -1,4 +1,5 @@
 import type { ImportProposal } from '@notes/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '../../lib/i18n';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
@@ -49,14 +50,18 @@ beforeAll(async () => {
 
 function show(onConfirm = vi.fn()) {
   render(
-    <ImportReview
-      proposal={proposal}
-      taxonomy={{ categories: [] }}
-      busy={false}
-      failed={false}
-      onConfirm={onConfirm}
-      onCancel={vi.fn()}
-    />,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ImportReview
+        proposal={proposal}
+        taxonomy={{ categories: [] }}
+        busy={false}
+        failed={false}
+        onConfirm={onConfirm}
+        onCancel={vi.fn()}
+      />
+    </QueryClientProvider>,
   );
   return onConfirm;
 }
@@ -90,5 +95,50 @@ describe('ImportReview', () => {
     expect(body.categories).toEqual([]);
     expect(body.tags).toEqual([]);
     expect(body.notes[0].newTags).toEqual([]);
+  });
+
+  it('unchecking a new tag leaves it out of the confirm payload', () => {
+    const onConfirm = show();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chores · Home' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 notes' }));
+    const body = onConfirm.mock.calls[0]?.[0];
+    expect(body.categories).toEqual(['Home']);
+    expect(body.tags).toEqual([]);
+  });
+
+  it('disables confirm when no note is selected', () => {
+    show();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'wash up' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'read https://x.test/a' }));
+    expect(screen.getByRole('button', { name: 'Import 0 notes' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  it('edits a row in the editor and confirms the edited body', async () => {
+    const onConfirm = show();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement);
+    const box = await screen.findByDisplayValue('wash up');
+    fireEvent.change(box, { target: { value: 'wash the car' } });
+    fireEvent.click(screen.getByRole('button', { name: /^(Save|Done|Apply)/ }));
+    expect(await screen.findByRole('checkbox', { name: 'wash the car' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 notes' }));
+    expect(onConfirm.mock.calls[0]?.[0].notes[0].body).toBe('wash the car');
+  });
+
+  it('calls onCancel', () => {
+    const onCancel = vi.fn();
+    render(
+      <ImportReview
+        proposal={proposal}
+        taxonomy={{ categories: [] }}
+        busy={false}
+        failed={false}
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalled();
   });
 });
