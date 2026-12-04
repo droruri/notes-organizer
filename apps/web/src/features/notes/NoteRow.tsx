@@ -125,9 +125,9 @@ export const NoteRow = memo(function NoteRow({
           </span>
           <span
             data-color={category.color}
-            className={`cat-pill shrink-0 max-@lg:hidden ${category.deleted ? 'line-through opacity-60' : ''}`}
+            className={`cat-pill max-w-40 min-w-0 @max-lg:hidden ${category.deleted ? 'line-through opacity-60' : ''}`}
           >
-            {category.name}
+            <span className="truncate">{category.name}</span>
           </span>
         </>
       )}
