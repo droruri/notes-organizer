@@ -1,8 +1,7 @@
 import type { AgentAction, ChatMessage, ChatPart } from '@notes/shared';
 import { useRef, useState } from 'react';
 import { api } from '../lib/api';
-
-const localToday = () => new Date().toLocaleDateString('en-CA');
+import { apiLocale, localToday } from '../lib/i18n';
 
 /** One chat session: the history, the streaming state and the action cards per answer. */
 export function useChat(locale: string) {
@@ -41,10 +40,7 @@ export function useChat(locale: string) {
       else setFailed(true);
     };
     try {
-      await api.chat(
-        { messages: next, today: localToday(), locale: locale === 'en' ? 'en' : 'he' },
-        onPart,
-      );
+      await api.chat({ messages: next, today: localToday(), locale: apiLocale(locale) }, onPart);
     } catch {
       setFailed(true);
     } finally {

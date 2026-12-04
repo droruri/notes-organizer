@@ -3,7 +3,7 @@
 vendor.js 153623
 index.js 34881
 index.css 11980
-Icon.js 10842
+Icon.js 17135
 NoteEditor.js 5887
 en.js 4502
 ChatPanel.js 2959

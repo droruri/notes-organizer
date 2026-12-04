@@ -49,6 +49,7 @@ import {
   useWorkspaces,
 } from '../../api';
 import { ApiNetworkError } from '../../lib/api';
+import { apiLocale, localToday } from '../../lib/i18n';
 import {
   addToOutbox,
   readOutbox,
@@ -108,7 +109,6 @@ const isPushed = (to: string) =>
   to === ROUTES.compose || to === ROUTES.review || to.startsWith(notePath(''));
 
 /** The client's local date as YYYY-MM-DD. */
-const localToday = () => new Date().toLocaleDateString('en-CA');
 
 /** Key-order-independent equality for two filters (their values are plain JSON). */
 function sameFilter(a: NoteFilter, b: NoteFilter): boolean {
@@ -223,7 +223,7 @@ export function NotesScreen({
     setSmartNotice(null);
     setSmartPending(true);
     smartMutation.mutate(
-      { text, today: localToday(), locale: i18n.language === 'en' ? 'en' : 'he' },
+      { text, today: localToday(), locale: apiLocale(i18n.language) },
       {
         onSuccess: (res) => {
           setFilter(res.filter);
@@ -251,7 +251,7 @@ export function NotesScreen({
     clientId,
     ...(workspaceId ? { workspaceId } : {}),
     today: localToday(),
-    locale: i18n.language === 'en' ? ('en' as const) : ('he' as const),
+    locale: apiLocale(i18n.language),
   });
   /** The draft is ready: review it. From compose it replaces the page, so back returns to the list. */
   const onDraft = async (draft: NoteCreated, fromCompose = true) => {
@@ -680,7 +680,7 @@ export function NotesScreen({
     !todayMode &&
     filter.text === '' &&
     sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
-  const locale = i18n.language === 'en' ? ('en' as const) : ('he' as const);
+  const locale = apiLocale(i18n.language);
   return screen(
     <Panes
       placeholder={pickPlaceholder}
