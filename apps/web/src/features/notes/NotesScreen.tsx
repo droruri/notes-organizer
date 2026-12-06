@@ -32,8 +32,6 @@ import { z } from 'zod';
 import { Navigate, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import {
   useChangeNoteStatus,
-  useCreateNote,
-  useCreateVoiceNote,
   useDeleteNote,
   useEditWorkspace,
   useFilterFromText,
@@ -50,13 +48,6 @@ import {
 } from '../../api';
 import { ApiNetworkError } from '../../lib/api';
 import { apiLocale, localToday } from '../../lib/i18n';
-import {
-  addToOutbox,
-  readOutbox,
-  readOutboxAudio,
-  removeFromOutbox,
-  type OutboxEntry,
-} from '../offline/outbox';
 import { reportNetworkFailure, useOnline } from '../offline/useOnline';
 import { checkSharedFiles } from '../share/checkSharedFiles';
 import { clearShare, readShare } from '../share/shareTarget';
@@ -79,6 +70,7 @@ import { NotesToasts, type NotesToastsHandle } from './NotesToasts';
 import { NoteList } from './NoteList';
 import { recordOpen } from './recent';
 import { ComposeForm } from './ComposeForm';
+import { useNoteCapture } from './useNoteCapture';
 import { useEscape } from '../../ui/useEscape';
 import { shouldCloseOnEscape, useNoteShortcuts } from './useNoteShortcuts';
 import { Notice } from '../../ui/Notice';
@@ -155,8 +147,6 @@ export function NotesScreen({
   };
   // History state is untrusted: only a well-formed `{ record: true }` auto-starts the recorder.
   const autoRecord = z.object({ record: z.literal(true) }).safeParse(state).success;
-  const [text, setText] = useState('');
-  const [title, setTitle] = useState('');
   const [sharedFiles, setSharedFiles] = useState<File[]>([]);
   // Valid shared files handed to the editor of the note just created, in memory.
   const [handoff, setHandoff] = useState<{ noteId: string; files: File[] } | null>(null);
@@ -247,12 +237,6 @@ export function NotesScreen({
   const editWorkspace = useEditWorkspace();
   const saveSort = useSaveSettings();
 
-  const meta = (clientId: string = crypto.randomUUID(), workspaceId = workspace?.id) => ({
-    clientId,
-    ...(workspaceId ? { workspaceId } : {}),
-    today: localToday(),
-    locale: apiLocale(i18n.language),
-  });
   /** The draft is ready: review it. From compose it replaces the page, so back returns to the list. */
   const onDraft = async (draft: NoteCreated, fromCompose = true) => {
     clearErrors();
@@ -265,7 +249,8 @@ export function NotesScreen({
   };
   const online = useOnline();
   const [allWorkspaces, setAllWorkspaces] = useState(false);
-  const [outbox, setOutbox] = useState(readOutbox);
+  const capture = useNoteCapture({ workspace, onDraft, toasts, goBack });
+  const { text, setText, title, setTitle, outbox, sendQueued } = capture;
   const [outboxDismissed, setOutboxDismissed] = useState(false);
   const waiting = !online && outbox.length > 0 && (
     <section aria-labelledby="pending-title" className="flex flex-col gap-2">
@@ -282,94 +267,6 @@ export function NotesScreen({
     </section>
   );
 
-  /** Queue a note on the device instead of sending it. */
-  const saveOffline = async (
-    body: string,
-    audio?: Blob,
-    clientId: string = crypto.randomUUID(),
-    title: string = '',
-  ) => {
-    const ok = await addToOutbox(
-      {
-        clientId,
-        body,
-        ...(title.trim() ? { title } : {}),
-        ...(workspace ? { workspaceId: workspace.id } : {}),
-      },
-      audio,
-    );
-    setOutbox(readOutbox());
-    toasts.current?.showOffline(ok ? 'saved' : 'failed');
-    if (ok) {
-      void clearShare();
-      setText('');
-      setTitle('');
-      goBack();
-    }
-  };
-  /** A network-level failure (no HTTP answer) means we are offline after all. Keeps the clientId so a retry is safe. */
-  const queueOnNetworkError = async (
-    err: unknown,
-    body: string,
-    clientId: string,
-    audio?: Blob,
-    title?: string,
-  ) => {
-    if (err instanceof ApiNetworkError) {
-      reportNetworkFailure();
-      await saveOffline(body, audio, clientId, title);
-    }
-  };
-  const create = useCreateNote();
-  const createVoice = useCreateVoiceNote();
-  // Separate instances for the outbox resend, so its failures never show on the compose form.
-  const resend = useCreateNote();
-  const resendVoice = useCreateVoiceNote();
-  const sendNote = (body: string, title: string, clientId: string) =>
-    create.mutate(
-      { body, ...(title.trim() ? { title } : {}), ...meta(clientId) },
-      {
-        onSuccess: (draft) => onDraft(draft),
-        onError: (err) => queueOnNetworkError(err, body, clientId, undefined, title),
-      },
-    );
-  const sendVoice = (audio: Blob, title: string, clientId: string) =>
-    createVoice.mutate(
-      { audio, meta: { ...(title.trim() ? { title } : {}), ...meta(clientId) } },
-      {
-        onSuccess: (draft) => onDraft(draft),
-        onError: (err) => queueOnNetworkError(err, '', clientId, audio, title),
-      },
-    );
-
-  /** Send one queued note with its own `clientId`; it leaves the outbox only after success. */
-  const sendQueued = async (entry: OutboxEntry, body: string) => {
-    const queued = meta(entry.clientId, entry.workspaceId ?? workspace?.id);
-    let draft: NoteCreated;
-    if (entry.hasAudio) {
-      const audio = await readOutboxAudio(entry.clientId);
-      if (!audio) {
-        // The recording is gone, so this note can never be sent; drop it instead of leaving it stuck.
-        console.warn('outbox: recording missing; dropping note');
-        await removeFromOutbox(entry.clientId);
-        setOutbox(readOutbox());
-        return;
-      }
-      draft = await resendVoice.mutateAsync({
-        audio,
-        meta: { ...(entry.title ? { title: entry.title } : {}), ...queued },
-      });
-    } else {
-      draft = await resend.mutateAsync({
-        body,
-        ...(entry.title ? { title: entry.title } : {}),
-        ...queued,
-      });
-    }
-    await removeFromOutbox(entry.clientId);
-    setOutbox(readOutbox());
-    await onDraft(draft, false);
-  };
   const refreshNotes = useRefreshNotes();
   const submit = useUpdateNote();
   const saveEdit = (id: string, edit: NoteEdit) =>
@@ -382,8 +279,7 @@ export function NotesScreen({
               workspaces.data?.find((w) => w.id === saved.workspaceId)?.name ?? null,
             );
           }
-          setText('');
-          setTitle('');
+          capture.clear();
           goBack();
         },
       },
@@ -436,23 +332,16 @@ export function NotesScreen({
       onTitle={setTitle}
       onText={setText}
       online={online}
-      suggesting={create.isPending}
-      suggestFailed={create.isError}
-      voicePending={createVoice.isPending}
-      voiceFailed={createVoice.isError}
+      suggesting={capture.textPending}
+      suggestFailed={capture.textFailed}
+      voicePending={capture.voicePending}
+      voiceFailed={capture.voiceFailed}
       saveFailed={saveFailed}
       autoRecord={autoRecord}
       files={sharedFiles}
       onRemoveFile={(f) => setSharedFiles((cur) => cur.filter((x) => x !== f))}
-      onSuggest={() => {
-        if (online) sendNote(text, title, crypto.randomUUID());
-        else void saveOffline(text, undefined, undefined, title);
-      }}
-      onVoice={(audio) =>
-        online
-          ? sendVoice(audio, title, crypto.randomUUID())
-          : void saveOffline('', audio, undefined, title)
-      }
+      onSuggest={capture.submitText}
+      onVoice={capture.submitVoice}
       onCancel={() => {
         void clearShare();
         setSharedFiles([]);
