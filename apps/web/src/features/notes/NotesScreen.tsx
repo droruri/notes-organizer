@@ -107,10 +107,10 @@ export function NotesScreen({
   const goBack = useGoBack();
   const [titleSentinel, titleCollapsed] = useScrolledPast<HTMLDivElement>();
   const { pathname, search, state } = useLocation();
-  // The URL is untrusted: only exactly `view=today` switches the list to the Today view.
+  // The URL is untrusted: only exactly `view=today` or `view=board` leave the list view.
   const [searchParams] = useSearchParams();
-  const viewParam = searchParams.get('view');
-  const view = viewParam === 'today' || viewParam === 'board' ? viewParam : 'list';
+  const viewParsed = z.enum(['today', 'board']).safeParse(searchParams.get('view'));
+  const view = viewParsed.success ? viewParsed.data : 'list';
   const todayMode = view === 'today';
   const boardMode = view === 'board';
   const density = useDensity();

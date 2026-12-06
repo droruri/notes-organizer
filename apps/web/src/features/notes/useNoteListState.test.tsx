@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { EMPTY_FILTER, type Note, type Workspace } from '@notes/shared';
+import { EMPTY_FILTER, type Note, type NoteSort, type Workspace } from '@notes/shared';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { api, ApiNetworkError } from '../../lib/api';
 
@@ -43,8 +43,14 @@ function wrapper() {
   );
 }
 
-const ws = (id: string, defaultFilter = {}): Workspace =>
-  ({ id, name: id, defaultFilter }) as unknown as Workspace;
+const NOTE_SORT: NoteSort = 'newest';
+
+const ws = (id: string, defaultFilter: Workspace['defaultFilter'] = null): Workspace => ({
+  id,
+  name: id,
+  isDefault: false,
+  defaultFilter,
+});
 
 function setup(props: Partial<Parameters<typeof useNoteListState>[0]> = {}) {
   return renderHook(
@@ -55,7 +61,7 @@ function setup(props: Partial<Parameters<typeof useNoteListState>[0]> = {}) {
         workspaces: [ws('a'), ws('b')],
         workspace: undefined,
         todayMode: false,
-        sort: 'newest' as never,
+        sort: NOTE_SORT,
         allWorkspaces: false,
         ...p,
       }),
@@ -79,8 +85,8 @@ describe('useNoteListState', () => {
   });
 
   it('resets the filter to the new workspace default when the workspace changes', () => {
-    const a = ws('a', { text: '' });
-    const b = ws('b', { unreadLinksOnly: true });
+    const a = ws('a');
+    const b = ws('b', { ...EMPTY_FILTER, unreadLinksOnly: true });
     const { result, rerender } = setup({ workspace: a });
     act(() => result.current.setFilter({ ...EMPTY_FILTER, text: 'x' }));
     expect(result.current.filter.text).toBe('x');
@@ -104,7 +110,7 @@ describe('useNoteListState', () => {
 
   it('smart search success sets the filter and marks it understood', async () => {
     const filter = { ...EMPTY_FILTER, unreadLinksOnly: true };
-    vi.spyOn(api, 'filterFromText').mockResolvedValue({ filter } as never);
+    vi.spyOn(api, 'filterFromText').mockResolvedValue({ filter });
     const { result } = setup();
     act(() => result.current.smartSearch('unread'));
     await waitFor(() => expect(result.current.isUnderstood).toBe(true));
@@ -127,6 +133,7 @@ describe('useNoteListState', () => {
     net.online = false;
     const spy = vi.spyOn(api, 'filterFromText');
     const { result } = setup();
+    act(() => result.current.setFilter({ ...EMPTY_FILTER, text: 'q' }));
     act(() => result.current.smartSearch('q'));
     expect(result.current.smartNotice).toBe('offline');
     expect(spy).not.toHaveBeenCalled();

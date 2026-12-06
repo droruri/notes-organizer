@@ -120,7 +120,7 @@ describe('useNoteCardActions', () => {
   });
 
   it('deletes, leaves the page and shows the toast', async () => {
-    vi.spyOn(api, 'deleteNote').mockResolvedValue(undefined as never);
+    vi.spyOn(api, 'deleteNote').mockResolvedValue(undefined);
     const { result, goBack, handle } = setup();
     act(() => result.current.removeNote(note.id));
     await waitFor(() => expect(handle.showDeleted).toHaveBeenCalledWith(note.id));
