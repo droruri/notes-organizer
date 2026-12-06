@@ -19,6 +19,7 @@ vi.mock('../offline/useOnline', () => ({
 vi.mock('../share/shareTarget', () => ({ clearShare: vi.fn() }));
 
 import { addToOutbox, readOutbox } from '../offline/outbox';
+import type { NotesToastsHandle } from './NotesToasts';
 import { useNoteCapture } from './useNoteCapture';
 
 const note: Note = {
@@ -49,7 +50,15 @@ function setup() {
   const onDraft = vi.fn(async () => undefined);
   const goBack = vi.fn();
   const showOffline = vi.fn();
-  const toasts = { current: { showOffline } as never };
+  const handle: NotesToastsHandle = {
+    showImported: vi.fn(),
+    showSavedIn: vi.fn(),
+    showOffline,
+    showDeleted: vi.fn(),
+    showSnoozed: vi.fn(),
+    hideSnoozed: vi.fn(),
+  };
+  const toasts = { current: handle };
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
