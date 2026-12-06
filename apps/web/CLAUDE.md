@@ -47,8 +47,9 @@ pnpm --filter @notes/web e2e        # Playwright (prefer the e2e agent, see belo
 
 ## UI
 
-- Functions stay at 150 lines or fewer (lint-enforced `max-lines-per-function`): split logic into
-  hooks/pure modules and UI into one-per-file components.
+- Functions stay at 150 lines or fewer, not counting blank lines and comments (lint-enforced
+  `max-lines-per-function`; test and e2e files are exempt): split logic into hooks/pure modules and
+  UI into one-per-file components.
 - UI text is Hebrew, RTL. Every string comes from `locales/he.json` / `en.json` via `t()`; add
   both keys.
 - All styling is Tailwind 4 utility classes in `className`. No new CSS files, no new hand-written

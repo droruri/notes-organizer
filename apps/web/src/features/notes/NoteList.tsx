@@ -1,17 +1,13 @@
 import type { Category, Note, NoteStatus, Taxonomy } from '@notes/shared';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Section } from '../../ui/Section';
 import { useDensity } from './density';
-import { useTimeout } from '../../ui/useTimeout';
-import { useNotesSync } from '../offline/syncStatus';
 import { NoteCard } from './NoteCard';
 import { EmptyNotes } from './EmptyNotes';
 import { NoteRow } from './NoteRow';
-
-const PAGE = 50;
-/** How long a card counts as fresh after the sync that changed it (the CSS fade is 1.2 s). */
-const FRESH_MS = 1500;
+import { useFreshIds } from './useFreshIds';
+import { usePaging } from './usePaging';
 
 type CategoryOrder = Map<string, { c: Category; i: number }>;
 
@@ -27,45 +23,6 @@ function noteCategories(note: Note, order: CategoryOrder): Category[] {
     .map(({ c }) => c);
   categoriesCache.set(note, { order, cats });
   return cats;
-}
-
-/** Ids of the cards to flash after a sync changed them; null when nothing is fresh. */
-function useFreshIds(): ReadonlySet<string> | null {
-  const { result } = useNotesSync();
-  // A result already older than the window when this list mounted must not flash.
-  const [mountedAt] = useState(() => Date.now());
-  const [expiredAt, setExpiredAt] = useState<number | null>(null);
-  const syncAt = result && !result.failed ? result.at : null;
-  useTimeout(syncAt, () => setExpiredAt(syncAt), FRESH_MS);
-  return result && !result.failed && expiredAt !== result.at && result.at > mountedAt - FRESH_MS
-    ? result.changedIds
-    : null;
-}
-
-/** Page size state with an observer that loads the next page near the end of the list. */
-function usePaging(notes: Note[]) {
-  const [shown, setShown] = useState(PAGE);
-  // Back to the first page when the list changes, without remounting the cards.
-  const [pagedFor, setPagedFor] = useState(notes);
-  if (notes !== pagedFor) {
-    setPagedFor(notes);
-    setShown(PAGE);
-  }
-  const sentinel = useRef<HTMLLIElement>(null);
-  const more = shown < notes.length;
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!more || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setShown((n) => n + PAGE);
-      },
-      { rootMargin: '800px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [more, shown]);
-  return { shown, more, sentinel };
 }
 
 export const NoteList = memo(function NoteList({
