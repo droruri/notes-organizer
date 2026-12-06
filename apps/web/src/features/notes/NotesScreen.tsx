@@ -4,51 +4,30 @@ import {
   QuickAction,
   EMPTY_FILTER,
   NoteSort,
-  filterNotes,
-  sortNotes,
   NoteCreated,
   type NoteEdit,
-  type Note,
   type NoteFilter,
-  type NoteStatus,
   DEFAULT_NOTE_FORM,
   type Taxonomy,
   type Workspace,
   suggestionOf,
 } from '@notes/shared';
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Navigate, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import {
-  useChangeNoteStatus,
-  useDeleteNote,
   useEditWorkspace,
-  useFilterFromText,
   useNotes,
   useRefreshNotes,
   useSaveSettings,
   useSettings,
-  useSnoozeNote,
   useTaxonomy,
-  useToggleNoteChecklist,
-  useToggleNoteItem,
   useUpdateNote,
   useWorkspaces,
 } from '../../api';
-import { ApiNetworkError } from '../../lib/api';
 import { apiLocale, localToday } from '../../lib/i18n';
-import { reportNetworkFailure, useOnline } from '../offline/useOnline';
+import { useOnline } from '../offline/useOnline';
 import { checkSharedFiles } from '../share/checkSharedFiles';
 import { clearShare, readShare } from '../share/shareTarget';
 import { ROUTES, editPath, notePath, useGoBack } from '../shell/routes';
@@ -63,8 +42,7 @@ import { NoteFilters } from './NoteFilters';
 import { ContinueRow } from './ContinueRow';
 import { CategoryStrip } from './CategoryStrip';
 import { TodayList } from './TodayList';
-import { todayCount, todayGroups } from './todayGroups';
-import { rankCategories } from './categoryRank';
+import { todayCount } from './todayGroups';
 import { toggleItem } from './checklist';
 import { NotesToasts, type NotesToastsHandle } from './NotesToasts';
 import { NoteList } from './NoteList';
@@ -74,6 +52,8 @@ import { Segmented } from '../../ui/Segmented';
 import { recordOpen } from './recent';
 import { ComposeForm } from './ComposeForm';
 import { useNoteCapture } from './useNoteCapture';
+import { useNoteListState } from './useNoteListState';
+import { useNoteCardActions } from './useNoteCardActions';
 import { useEscape } from '../../ui/useEscape';
 import { shouldCloseOnEscape, useNoteShortcuts } from './useNoteShortcuts';
 import { Notice } from '../../ui/Notice';
@@ -195,51 +175,29 @@ export function NotesScreen({
   // Toasts and their undo state live in `NotesToasts`; the screen only tells it what to show.
   const toasts = useRef<NotesToastsHandle>(null);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [filter, setFilter] = useState<NoteFilter>(
-    initialTagId === null
-      ? { ...EMPTY_FILTER, ...workspace?.defaultFilter }
-      : { ...EMPTY_FILTER, tagIds: [initialTagId] },
-  );
-  // Search text lags the input so typing stays responsive while every body is scanned.
-  const deferredText = useDeferredValue(filter.text);
-  // Smart search: the sentence becomes a filter. `understood` is that filter object, so any edit
-  // (a new object) drops the "הבנתי:" label; the notice belongs to the text it was raised for.
-  const [smartPending, setSmartPending] = useState(false);
-  const [understood, setUnderstood] = useState<NoteFilter | null>(null);
-  const [smartNotice, setSmartNotice] = useState<{
-    kind: 'offline' | 'failed';
-    text: string;
-  } | null>(null);
-  const smartMutation = useFilterFromText();
-  const smartSearch = (text: string) => {
-    if (!online) {
-      setSmartNotice({ kind: 'offline', text: filter.text });
-      return;
-    }
-    setSmartNotice(null);
-    setSmartPending(true);
-    smartMutation.mutate(
-      { text, today: localToday(), locale: apiLocale(i18n.language) },
-      {
-        onSuccess: (res) => {
-          setFilter(res.filter);
-          setUnderstood(res.filter);
-        },
-        onError: (err) => {
-          if (err instanceof ApiNetworkError) reportNetworkFailure();
-          setSmartNotice({ kind: 'failed', text: filter.text });
-        },
-        onSettled: () => setSmartPending(false),
-      },
-    );
-  };
-  // Apply a workspace's saved default when the workspace changes (adjusting state during render,
-  // so open child routes are not remounted).
-  const [appliedFor, setAppliedFor] = useState(workspace?.id);
-  if (workspace?.id !== appliedFor) {
-    setAppliedFor(workspace?.id);
-    setFilter({ ...EMPTY_FILTER, ...workspace?.defaultFilter });
-  }
+  const [allWorkspaces, setAllWorkspaces] = useState(false);
+  const sort = settings.data?.noteSort ?? DEFAULT_NOTE_SORT;
+  const list = useNoteListState({
+    notes: notes.data,
+    taxonomy: taxonomy.data,
+    workspaces: workspaces.data,
+    workspace,
+    todayMode,
+    sort,
+    allWorkspaces,
+    initialTagId,
+  });
+  const {
+    filter,
+    setFilter,
+    acrossWorkspaces,
+    inWorkspace,
+    visible,
+    groups,
+    rankingNotes,
+    ranked,
+    workspaceNames,
+  } = list;
   const editWorkspace = useEditWorkspace();
   const saveSort = useSaveSettings();
 
@@ -254,7 +212,6 @@ export function NotesScreen({
     open(ROUTES.review, fromCompose, draft);
   };
   const online = useOnline();
-  const [allWorkspaces, setAllWorkspaces] = useState(false);
   const capture = useNoteCapture({ workspace, onDraft, toasts, goBack });
   const { text, setText, title, setTitle, outbox, sendQueued } = capture;
   const [outboxDismissed, setOutboxDismissed] = useState(false);
@@ -275,6 +232,24 @@ export function NotesScreen({
 
   const refreshNotes = useRefreshNotes();
   const submit = useUpdateNote();
+  const actions = useNoteCardActions({
+    open,
+    toasts,
+    goBack,
+    onClearErrors: () => submit.reset(),
+  });
+  const {
+    onOpen: onOpenNote,
+    onStatus: onStatusNote,
+    onSnooze: onSnoozeNote,
+    onToggleItem: onToggleNoteItem,
+    snoozeNote,
+    removeNote,
+    toggle,
+    toggleChecklist,
+    pendingId,
+    clearErrors,
+  } = actions;
   const saveEdit = (id: string, edit: NoteEdit) =>
     submit.mutate(
       { id, edit },
@@ -290,43 +265,6 @@ export function NotesScreen({
         },
       },
     );
-  const changeStatus = useChangeNoteStatus();
-  const toggle = useToggleNoteItem();
-  const toggleChecklist = useToggleNoteChecklist();
-  const pendingId = changeStatus.isPending
-    ? changeStatus.variables.id
-    : toggle.isPending
-      ? toggle.variables.id
-      : undefined;
-  const clearErrors = () => {
-    toggle.reset();
-    toggleChecklist.reset();
-    submit.reset();
-    remove.reset();
-    changeStatus.reset();
-  };
-
-  const remove = useDeleteNote();
-  const removeNote = (id: string) =>
-    remove.mutate(id, {
-      onSuccess: () => {
-        // Leave the editor before the refetch can drop the note and redirect over it.
-        goBack();
-        toasts.current?.showDeleted(id);
-      },
-    });
-  const snooze = useSnoozeNote();
-  const snoozeNote = (id: string, day: string | null, fromUndo = false) =>
-    snooze.mutate(
-      { id, day },
-      {
-        onSuccess: () =>
-          day !== null && !fromUndo
-            ? toasts.current?.showSnoozed(id, day)
-            : toasts.current?.hideSnoozed(),
-      },
-    );
-
   // Saving a draft leads to the review editor, so fetch it while the user types.
   useEffect(() => {
     if (pathname === ROUTES.compose) void loadEditor();
@@ -367,64 +305,8 @@ export function NotesScreen({
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const today = localToday();
-  const sort = settings.data?.noteSort ?? DEFAULT_NOTE_SORT;
-  const acrossWorkspaces = allWorkspaces && (workspaces.data?.length ?? 0) > 1;
-  const workspaceId = workspace?.id;
-  const noteRows = notes.data;
-  const inWorkspace = useMemo(() => {
-    const all = noteRows ?? [];
-    return workspaceId && !acrossWorkspaces
-      ? all.filter((n) => n.workspaceId === workspaceId)
-      : all;
-  }, [noteRows, workspaceId, acrossWorkspaces]);
-  const deferredFilter = useMemo(() => ({ ...filter, text: deferredText }), [filter, deferredText]);
-  const visible = useMemo(
-    () =>
-      todayMode ? [] : sortNotes(filterNotes(inWorkspace, deferredFilter, today), sort, today),
-    [todayMode, inWorkspace, deferredFilter, sort, today],
-  );
-  const groups = useMemo(
-    () => (todayMode ? todayGroups(inWorkspace, today, sort) : null),
-    [todayMode, inWorkspace, today, sort],
-  );
-  const workspaceNames = useMemo(
-    () =>
-      acrossWorkspaces ? new Map((workspaces.data ?? []).map((w) => [w.id, w.name])) : undefined,
-    [acrossWorkspaces, workspaces.data],
-  );
-  // Ranking and search only see notes once a workspace resolves (or across all workspaces),
-  // matching the pre-memo `rankingNotes` behaviour.
-  const rankingNotes = useMemo(
-    () => (workspaceId || acrossWorkspaces ? inWorkspace : []),
-    [workspaceId, acrossWorkspaces, inWorkspace],
-  );
-  // Stable card callbacks: they read the latest handlers through a ref, so a toast or any
-  // other screen state change doesn't redraw the memoized cards.
-  const latest = useRef({ clearErrors, open, changeStatus, snoozeNote, toggle });
-  useEffect(() => {
-    latest.current = { clearErrors, open, changeStatus, snoozeNote, toggle };
-  });
-  const onOpenNote = useCallback((note: Note) => {
-    latest.current.clearErrors();
-    latest.current.open(notePath(note.id));
-  }, []);
-  const onStatusNote = useCallback((note: Note, status: NoteStatus | null) => {
-    latest.current.changeStatus.mutate({ id: note.id, status });
-  }, []);
-  const onSnoozeNote = useCallback((note: Note, day: string | null) => {
-    latest.current.snoozeNote(note.id, day);
-  }, []);
-  const onToggleNoteItem = useCallback((note: Note, index: number) => {
-    latest.current.toggle.mutate({ id: note.id, body: toggleItem(note.body, index) });
-  }, []);
   const hiddenStatuses =
     settings.data?.noteForm.status.hiddenValues ?? DEFAULT_NOTE_FORM.status.hiddenValues;
-  const rankCats = taxonomy.data?.categories;
-  const ranked = useMemo(
-    () => rankCategories(rankingNotes, rankCats ?? []),
-    [rankingNotes, rankCats],
-  );
-
   useNoteShortcuts({
     onNew: () => {
       if (pathname !== ROUTES.compose) open(ROUTES.compose);
@@ -542,7 +424,7 @@ export function NotesScreen({
             suggestion={parsed?.success ? parsed.data.suggestion : suggestionOf(note)}
             taxonomy={taxonomyData}
             busy={submit.isPending}
-            failed={submit.isError || remove.isError}
+            failed={submit.isError || actions.removeFailed}
             onSubmit={(edit) => saveEdit(note.id, edit)}
             onCancel={goBack}
             canReanalyze
@@ -693,9 +575,9 @@ export function NotesScreen({
                 notes={rankingNotes}
                 ranked={ranked}
                 onOpenNote={(id) => open(notePath(id))}
-                onSmartSearch={smartSearch}
-                smartPending={smartPending}
-                understood={understood === filter}
+                onSmartSearch={list.smartSearch}
+                smartPending={list.smartPending}
+                understood={list.isUnderstood}
                 onAllWorkspaces={setAllWorkspaces}
                 showAllWorkspaces={showAllWorkspaces}
                 savedDefault={workspace?.defaultFilter ?? null}
@@ -741,15 +623,15 @@ export function NotesScreen({
           <p role="status" className="sr-only">
             {todayMode
               ? ''
-              : understood === filter
+              : list.isUnderstood
                 ? visible.length === 0
                   ? t('filters.foundNone')
                   : t('filters.found', { count: visible.length })
                 : ''}
           </p>
-          {smartNotice !== null && smartNotice.text === filter.text && (
+          {list.smartNotice !== null && (
             <Notice tone="info">
-              {smartNotice.kind === 'offline'
+              {list.smartNotice === 'offline'
                 ? t('filters.smartOffline')
                 : t('filters.smartFailed')}
             </Notice>
@@ -841,9 +723,7 @@ export function NotesScreen({
               />
             )}
           </div>
-          {(changeStatus.isError || toggle.isError || snooze.isError) && (
-            <Notice tone="danger">{t('notes.error')}</Notice>
-          )}
+          {actions.failed && <Notice tone="danger">{t('notes.error')}</Notice>}
         </section>
       }
     />,
