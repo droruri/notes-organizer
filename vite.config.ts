@@ -178,11 +178,19 @@ export default defineConfig({
           'react/set-state-in-render': 'error',
           'react/unsupported-syntax': 'warn',
           'react/only-export-components': 'error',
+          'max-lines-per-function': [
+            'error',
+            { max: 150, skipBlankLines: true, skipComments: true },
+          ],
         },
         plugins: ['react'],
         env: {
           browser: true,
         },
+      },
+      {
+        files: ['apps/web/**/*.test.{ts,tsx}', 'apps/web/e2e/**'],
+        rules: { 'max-lines-per-function': 'off' },
       },
     ],
     options: {
