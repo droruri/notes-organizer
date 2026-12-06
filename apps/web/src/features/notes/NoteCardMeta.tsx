@@ -9,7 +9,6 @@ import {
 } from '@notes/shared';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
-import { checklistProgress } from './checklist';
 import { formatDate, formatDateTime } from './formatDate';
 
 /** The card's pill row: status buttons, progress, snooze, reminder, workspace, due date, categories. */
@@ -23,6 +22,7 @@ export function NoteCardMeta({
   workspaceName,
   canSnooze,
   onSnoozeClick,
+  progress,
 }: {
   note: Note;
   categories: Category[];
@@ -33,9 +33,9 @@ export function NoteCardMeta({
   workspaceName: string | undefined;
   canSnooze: boolean;
   onSnoozeClick: () => void;
+  progress: { done: number; total: number } | null;
 }) {
   const { t, i18n } = useTranslation();
-  const progress = checklistProgress(note.body);
   const overdue = isOverdue(note, today);
   const snoozed = isSnoozed(note, today);
   const tracked = note.status === null || note.status === 'draft' ? null : note.status;

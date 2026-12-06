@@ -76,7 +76,8 @@ export const NoteCard = memo(function NoteCard({
         hiddenStatuses={hiddenStatuses}
         statusPending={statusPending}
         workspaceName={workspaceName}
-        canSnooze={onSnooze !== undefined}
+        canSnooze={Boolean(onSnooze)}
+        progress={progress}
         onSnoozeClick={() => setSnoozing(true)}
       />
       {snoozing && onSnooze && (
