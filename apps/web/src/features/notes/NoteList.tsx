@@ -1,17 +1,13 @@
 import type { Category, Note, NoteStatus, Taxonomy } from '@notes/shared';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '../../ui/Icon';
 import { Section } from '../../ui/Section';
 import { useDensity } from './density';
-import { useTimeout } from '../../ui/useTimeout';
-import { useNotesSync } from '../offline/syncStatus';
 import { NoteCard } from './NoteCard';
+import { EmptyNotes } from './EmptyNotes';
 import { NoteRow } from './NoteRow';
-
-const PAGE = 50;
-/** How long a card counts as fresh after the sync that changed it (the CSS fade is 1.2 s). */
-const FRESH_MS = 1500;
+import { useFreshIds } from './useFreshIds';
+import { usePaging } from './usePaging';
 
 type CategoryOrder = Map<string, { c: Category; i: number }>;
 
@@ -71,53 +67,24 @@ export const NoteList = memo(function NoteList({
 }) {
   const { t } = useTranslation();
   const compact = useDensity() === 'compact' || forceCompact;
-  const { result } = useNotesSync();
-  // A result already older than the window when this list mounted must not flash.
-  const [mountedAt] = useState(() => Date.now());
-  const [expiredAt, setExpiredAt] = useState<number | null>(null);
-  const syncAt = result && !result.failed ? result.at : null;
-  useTimeout(syncAt, () => setExpiredAt(syncAt), FRESH_MS);
-  const freshIds =
-    result && !result.failed && expiredAt !== result.at && result.at > mountedAt - FRESH_MS
-      ? result.changedIds
-      : null;
+  const freshIds = useFreshIds();
   const split = useMemo(() => {
     if (!foldDone) return null;
     const open = notes.filter((n) => n.status !== 'done');
     if (open.length === 0 || open.length === notes.length) return null;
     return { open, done: notes.filter((n) => n.status === 'done') };
   }, [notes, foldDone]);
-  const [shown, setShown] = useState(PAGE);
-  // Back to the first page when the list changes, without remounting the cards.
-  const [pagedFor, setPagedFor] = useState(notes);
-  if (notes !== pagedFor) {
-    setPagedFor(notes);
-    setShown(PAGE);
-  }
+  const { shown, more, sentinel } = usePaging(notes);
   // One id → category map per taxonomy, so each card looks its categories up instead of filtering.
   const categoryOrder = useMemo<CategoryOrder>(
     () => new Map(taxonomy.categories.map((c, i) => [c.id, { c, i }])),
     [taxonomy.categories],
   );
-  const sentinel = useRef<HTMLLIElement>(null);
   // One stable array per note, so memoized rows skip re-rendering.
   const compactCategories = useMemo(
     () => new Map(notes.map((n) => [n.id, noteCategories(n, categoryOrder)] as const)),
     [notes, categoryOrder],
   );
-  const more = shown < notes.length;
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!more || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setShown((n) => n + PAGE);
-      },
-      { rootMargin: '800px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [more, shown]);
   if (split) {
     return (
       <div className="flex flex-col gap-3">
@@ -157,21 +124,7 @@ export const NoteList = memo(function NoteList({
     );
   }
   if (notes.length === 0) {
-    return (
-      <div className="enter-fade flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-strong/60 px-6 py-14 text-center">
-        <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
-          <Icon name={filtered ? 'search' : 'note'} size={22} />
-        </span>
-        <p className="font-medium">{t(filtered ? 'notes.noMatches' : 'notes.empty')}</p>
-        {!filtered && <p className="max-w-xs text-sm text-muted">{t('notes.emptyHint')}</p>}
-        {!filtered && onAdd && (
-          <button type="button" onClick={onAdd} className="btn btn-primary mt-2 max-sm:hidden">
-            <Icon name="plus" size={18} />
-            {t('notes.add')}
-          </button>
-        )}
-      </div>
-    );
+    return <EmptyNotes filtered={filtered} onAdd={onAdd} />;
   }
   return (
     <ul className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}>
