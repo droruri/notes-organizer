@@ -5,6 +5,7 @@ import { Toast } from '../../ui/Toast';
 import { useTimeout } from '../../ui/useTimeout';
 import type { ImportResult } from '../import/ImportDialog';
 import { formatDate } from './formatDate';
+import { Notice } from '../../ui/Notice';
 
 const UNDO_MS = 5000;
 
@@ -64,11 +65,7 @@ export function NotesToasts({
 
   return (
     <>
-      {undo.isError && (
-        <p role="alert" className="notice notice-danger">
-          {t('notes.error')}
-        </p>
-      )}
+      {undo.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
       <div className="toast-stack">
         {imported && (
           <Toast

@@ -10,6 +10,17 @@ const languageSchema = Locale;
 const storageKey = 'language';
 const rtl: Record<Language, 'rtl' | 'ltr'> = { he: 'rtl', en: 'ltr' };
 
+/** The API locale for a UI language code; anything but a known locale is Hebrew. */
+export function apiLocale(language: string): Locale {
+  const parsed = languageSchema.safeParse(language);
+  return parsed.success ? parsed.data : 'he';
+}
+
+/** The viewer's local calendar day as YYYY-MM-DD. */
+export function localToday(): string {
+  return new Date().toLocaleDateString('en-CA');
+}
+
 function readStoredLanguage(): Language {
   try {
     const stored = languageSchema.safeParse(localStorage.getItem(storageKey));

@@ -26,7 +26,7 @@ pnpm --filter @notes/web e2e        # Playwright (prefer the e2e agent, see belo
 - `src/api/<subject>.queries.ts` — React Query hooks, re-exported from `src/api/index.ts`.
 - `src/features/<feature>/` — feature components and their pure helpers (e.g.
   `features/notes/checklist.ts`).
-- `src/ui/` — shared primitives (`Sheet`, `Toast`, `Segmented`, `NavBar`, `Icon`, `FieldGroup`, `DateRangeField`, `Section`, `InlineEditForm`, `Panes`) and hooks
+- `src/ui/` — shared primitives (`Sheet`, `Toast`, `Segmented`, `NavBar`, `Icon`, `FieldGroup`, `DateRangeField`, `Section`, `InlineEditForm`, `Panes`, `Notice`) and hooks
   (`useBackClose`, `useEscape`, `useIsWide`, `viewTransition`, …). Reuse these before writing a
   new one.
 - `public/push-sw.js` — push and `notificationclick` handlers, imported by the Workbox service
@@ -47,6 +47,9 @@ pnpm --filter @notes/web e2e        # Playwright (prefer the e2e agent, see belo
 
 ## UI
 
+- Functions stay at 150 lines or fewer, not counting blank lines and comments (lint-enforced
+  `max-lines-per-function`; test and e2e files are exempt): split logic into hooks/pure modules and
+  UI into one-per-file components.
 - UI text is Hebrew, RTL. Every string comes from `locales/he.json` / `en.json` via `t()`; add
   both keys.
 - All styling is Tailwind 4 utility classes in `className`. No new CSS files, no new hand-written

@@ -55,6 +55,39 @@ const wrap = (ui: ReactNode) =>
 const view = (n: Note, onEdit = vi.fn()) =>
   wrap(<NoteView note={n} taxonomy={taxonomy} onBack={vi.fn()} onEdit={onEdit} />);
 
+describe('NoteView snooze', () => {
+  it('opens the snooze sheet and reports the picked day', () => {
+    const onSnooze = vi.fn();
+    wrap(
+      <NoteView
+        note={note()}
+        taxonomy={taxonomy}
+        onBack={vi.fn()}
+        onEdit={vi.fn()}
+        today="2026-10-25"
+        onSnooze={onSnooze}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Snooze' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tomorrow/ }));
+    expect(onSnooze).toHaveBeenCalledWith(expect.anything(), '2026-10-26');
+  });
+
+  it('hides the button for a done note', () => {
+    wrap(
+      <NoteView
+        note={note({ status: 'done' })}
+        taxonomy={taxonomy}
+        onBack={vi.fn()}
+        onEdit={vi.fn()}
+        today="2026-10-25"
+        onSnooze={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Snooze' })).toBeNull();
+  });
+});
+
 describe('NoteView', () => {
   it('is read-only and Edit calls onEdit', () => {
     const onEdit = vi.fn();

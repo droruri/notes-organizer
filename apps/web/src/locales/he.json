@@ -171,6 +171,11 @@
       "delete": "מחיקת פריט",
       "itemText": "טקסט הפריט",
       "toggle": "בוצע"
+    },
+    "density": {
+      "label": "צפיפות",
+      "comfortable": "מרווח",
+      "compact": "צפוף"
     }
   },
   "categoryStrip": {
@@ -240,6 +245,7 @@
     "view": "פתיחת {{name}}",
     "list": "קבצים מצורפים",
     "downloadFailed": "הורדת הקובץ נכשלה.",
+    "retry": "נסה שוב",
     "errors": {
       "attachment_too_large": "הקובץ גדול מ-10 MB.",
       "unsupported_type": "סוג הקובץ אינו נתמך.",
@@ -260,8 +266,20 @@
     "reader": "תצוגת קריאה",
     "original": "פתיחת המקור"
   },
+  "views": { "label": "תצוגה", "list": "רשימה", "board": "לוח" },
+  "board": {
+    "column_one": "{{status}} ({{count}})",
+    "column_two": "{{status}} ({{count}})",
+    "column_other": "{{status}} ({{count}})",
+    "empty": "אין עדיין משימות. פתק עם סטטוס יופיע כאן.",
+    "emptyColumn": "אין כאן כלום."
+  },
   "today": {
     "title": "היום",
+    "badge_one": "היום, משימה אחת",
+    "badge_two": "היום, {{count}} משימות",
+    "badge_other": "היום, {{count}} משימות",
+    "badgeOverflow": "99+",
     "overdue": "באיחור",
     "dueToday": "להיום",
     "inProgress": "בתהליך",
@@ -425,7 +443,19 @@
     "show": "הצגה",
     "dismiss": "סגירה"
   },
+  "share": {
+    "header_one": "קובץ אחד יישמר עם הפתק",
+    "header_two": "{{count}} קבצים יישמרו עם הפתק",
+    "header_many": "{{count}} קבצים יישמרו עם הפתק",
+    "header_other": "{{count}} קבצים יישמרו עם הפתק",
+    "list": "קבצים משותפים",
+    "remove": "הסרת {{name}}",
+    "unsupported": "סוג קובץ לא נתמך",
+    "tooLarge": "גדול מ־10MB",
+    "overCount": "יותר מ־20 קבצים"
+  },
   "offline": {
+    "filesNeedConnection": "שמירת קבצים דורשת חיבור לרשת.",
     "checklistDisabled": "סימון פריטים דורש חיבור לרשת.",
     "pending": "ממתינים לשליחה ({{count}})",
     "noData": "אין חיבור — אפשר להוסיף פתק והוא יישלח כשהחיבור יחזור",

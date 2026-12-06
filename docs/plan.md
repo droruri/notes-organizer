@@ -111,7 +111,7 @@ features/offline/   outbox.ts (localStorage + idb-keyval), useOnline, OfflineBan
 features/share/     shareTarget.ts.
 ```
 
-React Router: one path per screen; the share target is a query string read on load.
+React Router: one path per screen; a share is stashed by the service worker and read on load.
 
 Reuse from `~/WebstormProjects/my-holy-attractions-map` (adapt, don't import): `apps/api/src/auth.ts`,
 `apps/api/src/llm/provider.ts` (port + fake), `apps/web/src/features/auth/*`,
@@ -343,17 +343,29 @@ and Re-analyze are the safety net.
   `CHECKLIST_LINE` from `@notes/shared`.
 - **Main screen:** header (language toggle, menu: notes, import, categories & tags, users (admin), sign out), search box, filter sheet
   (categories, tags, status, importance, urgency, created and due date ranges, "Links not read";
-  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), list of `NoteCard`s (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
+  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), a Comfortable / Compact density choice next to it (saved on the device in `localStorage` key `listDensity`, so it works offline; a missing or invalid value is Comfortable), list of `NoteCard`s (or `NoteRow`s when Compact) (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
   add-note button (text / record), chat button. Drafts sit at the top with a "draft" badge.
+- **Board view:** `/?view=board` (any other `view` value is the list; `today` is Today) shows the
+  list's filtered, sorted notes by status. A List / Board `Segmented` under the search block
+  switches with `replace`; it is hidden in Today. `BoardList` drops drafts and status-less notes
+  and splits To do / In progress / Done (In progress is omitted when hidden in settings and
+  unused). By container width: narrow is one column with a sticky status switch whose labels carry
+  counts; `@3xl` is the columns side by side. Rows are compact `NoteRow`s; the row's status mark
+  moves a task. `Panes` `wide` makes the list span the area while no note is open.
 - **Today view:** `/?view=today` (Today tab on mobile, sidebar link on desktop) is a mode of the
   main screen: sections Overdue, Due today, In progress, Next 7 days (grouped by date), and a closed row "To do, no date (N)" at the end that lists every non-snoozed `todo` note without a due date, derived on
   the client from the notes already synced. A note shows in the first section it matches; drafts and
   done notes never show (an `in_progress` note with no date stays in In progress). It ignores search, filters, the category strip and the sort control; the
   saved sort orders the Due today, In progress, Upcoming and To do, no date sections, while Overdue is always
-  oldest due first. It follows the workspace scope. Opening a card keeps `?view=today` in the URL, so Back returns to it.
+  oldest due first. It follows the workspace scope. The Today tab and sidebar row show a red count pill (`99+` above 99, none at zero) of overdue + due today notes in the current workspace; it ignores the list's "all workspaces" switch. Opening a card keeps `?view=today` in the URL, so Back returns to it.
 - **NoteCard:** body excerpt, created date, due date (red when overdue), importance, urgency,
   status, category and tag chips (deleted ones greyed), link previews, audio player, a
   "link not read" chip per entry in `unreadLinks`.
+- **NoteRow:** the Compact form of a note, used by every list (flat list, Today, the open Done row)
+  in one divided card: a 44px status mark (ring, ring with a dot, check; same label as the card's
+  status button), a one-line title that opens the note, checklist `done/total`, due date (with a
+  screen-reader "Overdue") and the first category (a dot when narrow, a pill from `@lg`). Snooze is
+  not on the row; the note view has a Snooze button that opens the same sheet.
 - **NoteEditor** — one component with four callers: new draft review, edit, outbox item, import
   row. Body, `TaxonomyPicker` (existing chips, alphabetical (Hebrew-aware), Claude's new names with a "new" badge, inline
   create; below `sm` only suggested + selected categories show inline, the rest via a "more categories" bottom-sheet dialog), due date, importance, urgency, status select (any tracked status), link previews,
@@ -369,8 +381,13 @@ and Re-analyze are the safety net.
   links that were not read. After import, filter 'Links not read' and press Re-analyze on each."),
   those rows show the chip, and the toast after confirm repeats the count with a "Show them"
   button that applies the filter.
-- **Share target:** manifest `share_target` (GET, `title`/`text`/`url` params); on load the app
-  reads them, clears the URL, and opens the NoteEditor with the shared text.
+- **Share target:** manifest `share_target` (POST multipart to `/share-target`: `title`/`text`/`url`
+  + `files`). `public/share-sw.js` (imported by the Workbox worker) stashes the share in Cache
+  Storage `share-inbox` (`/share-inbox/meta` JSON + `/share-inbox/file/<i>`, max 20 files, a new
+  share replaces the old) and answers 303 → `/new`. `features/share/shareTarget.ts` reads the stash
+  (Zod-parsed); a legacy GET launch (`/?text=…`) is written into the same stash. `NotesScreen`
+  opens compose prefilled when a share is pending, also after sign-in; the stash is cleared on
+  create, cancel and sign-out.
 - All UI text from `locales/he.json` / `en.json`; Hebrew is default; `dir` follows the language.
 
 ## Offline

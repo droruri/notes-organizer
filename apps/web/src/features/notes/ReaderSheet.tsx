@@ -4,6 +4,7 @@ import { Icon } from '../../ui/Icon';
 import { Loading } from '../../ui/Loading';
 import { useEscape } from '../../ui/useEscape';
 import { useExit } from '../../ui/useExit';
+import { Notice } from '../../ui/Notice';
 
 export function ReaderSheet({ url, onClose }: { url: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -49,11 +50,7 @@ export function ReaderSheet({ url, onClose }: { url: string; onClose: () => void
           className="flex flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8"
         >
           {reader.isPending && <Loading label={t('links.loading')} />}
-          {reader.isError && (
-            <p role="alert" className="notice notice-danger">
-              {t('links.failed')}
-            </p>
-          )}
+          {reader.isError && <Notice tone="danger">{t('links.failed')}</Notice>}
           {reader.data?.kind === 'article' && reader.data.title && (
             <h2 className="text-2xl leading-tight font-bold tracking-tight">{reader.data.title}</h2>
           )}

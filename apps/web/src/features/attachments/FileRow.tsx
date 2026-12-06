@@ -1,10 +1,6 @@
 import type { Attachment } from '@notes/shared';
 import { Icon } from '../../ui/Icon';
-
-const formatSize = (bytes: number): string =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+import { formatSize } from './formatSize';
 
 /** One file as a tappable row: icon, name, size. */
 export function FileRow({

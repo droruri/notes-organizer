@@ -170,6 +170,11 @@
       "delete": "Delete item",
       "itemText": "Item text",
       "toggle": "Done"
+    },
+    "density": {
+      "label": "Density",
+      "comfortable": "Comfortable",
+      "compact": "Compact"
     }
   },
   "categoryStrip": {
@@ -238,6 +243,7 @@
     "view": "Open {{name}}",
     "list": "Attachments",
     "downloadFailed": "Could not download the file.",
+    "retry": "Try again",
     "errors": {
       "attachment_too_large": "The file is larger than 10 MB.",
       "unsupported_type": "This file type is not supported.",
@@ -258,8 +264,19 @@
     "reader": "Reader view",
     "original": "Open original"
   },
+  "views": { "label": "View", "list": "List", "board": "Board" },
+  "board": {
+    "column_one": "{{status}} ({{count}})",
+    "column_other": "{{status}} ({{count}})",
+    "empty": "No tasks yet. A note with a status shows up here.",
+    "emptyColumn": "Nothing here."
+  },
   "today": {
     "title": "Today",
+    "badge_one": "Today, 1 due",
+    "badge_two": "Today, {{count}} due",
+    "badge_other": "Today, {{count}} due",
+    "badgeOverflow": "99+",
     "overdue": "Overdue",
     "dueToday": "Due today",
     "inProgress": "In progress",
@@ -420,7 +437,17 @@
     "show": "Show them",
     "dismiss": "Dismiss"
   },
+  "share": {
+    "header_one": "1 file will be saved with the note",
+    "header_other": "{{count}} files will be saved with the note",
+    "list": "Shared files",
+    "remove": "Remove {{name}}",
+    "unsupported": "Unsupported file type",
+    "tooLarge": "Larger than 10MB",
+    "overCount": "Over 20 files"
+  },
   "offline": {
+    "filesNeedConnection": "Saving files needs a connection.",
     "checklistDisabled": "Ticking items needs a connection.",
     "pending": "Waiting to be sent ({{count}})",
     "noData": "You're offline — you can still add a note and it will be sent when you're back online.",

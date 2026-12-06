@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettings, useSendPushTest, useSetPushEnabled, useSettings } from '../../api';
+import { Notice } from '../../ui/Notice';
 import { currentSubscription, isPushSupported, subscribe, unsubscribe } from './pushSubscription';
 
 const DEFAULT_HOUR = 8;
@@ -100,13 +101,16 @@ export function RemindersSettings() {
           </>
         </ul>
       )}
-      {notice && (
-        <p
-          role={notice === 'sent' ? 'status' : 'alert'}
-          className={notice === 'sent' ? 'notice mt-2' : 'notice notice-danger mt-2'}
-        >
-          {t(`reminders.${notice === 'unconfigured' ? 'notConfigured' : notice}`)}
+      {notice === 'sent' && (
+        // Tone-less `notice` class (no notice-info), so it stays raw rather than <Notice>.
+        <p role="status" className="notice mt-2">
+          {t('reminders.sent')}
         </p>
+      )}
+      {notice && notice !== 'sent' && (
+        <Notice tone="danger" className="mt-2">
+          {t(`reminders.${notice === 'unconfigured' ? 'notConfigured' : notice}`)}
+        </Notice>
       )}
     </section>
   );

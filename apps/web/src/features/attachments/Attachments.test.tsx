@@ -23,10 +23,15 @@ const att = (name: string): Attachment => ({
   createdAt: '2026-01-01T00:00:00.000Z',
 });
 
-function setup(attachments: Attachment[] = [], editable = true) {
+function setup(attachments: Attachment[] = [], editable = true, initialFiles?: File[]) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Attachments noteId={NOTE} attachments={attachments} editable={editable} />
+      <Attachments
+        noteId={NOTE}
+        attachments={attachments}
+        editable={editable}
+        initialFiles={initialFiles}
+      />
     </QueryClientProvider>,
   );
 }
@@ -118,5 +123,20 @@ describe('Attachments', () => {
   it('has no remove button when read-only', () => {
     setup([att('old.pdf')], false);
     expect(screen.queryByRole('button', { name: 'Remove old.pdf' })).toBeNull();
+  });
+
+  it('uploads initialFiles once, and a failed one can be retried', async () => {
+    const stored = att('shared.pdf');
+    const upload = vi
+      .spyOn(api, 'uploadAttachment')
+      .mockRejectedValueOnce(new ApiRequestError(500, 'failed', 'boom'))
+      .mockResolvedValue(stored);
+    const file = new File(['%PDF'], 'shared.pdf', { type: 'application/pdf' });
+    setup([], true, [file]);
+    expect(await screen.findByText('Could not upload the file.')).toBeTruthy();
+    expect(upload).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Download shared.pdf' })).toBeTruthy();
+    expect(upload).toHaveBeenCalledTimes(2);
   });
 });

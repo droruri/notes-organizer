@@ -68,7 +68,7 @@ adb install apps/web/android/app-release-signed.apk
 
 The build writes `app-release-bundle.aab` (Play Store) and `app-release-signed.apk` to `apps/web/android/`, and regenerates `apps/web/public/.well-known/assetlinks.json` from the fingerprint, so deploy the web after building. Set `HOSTED_WEB_URL` if the web host differs from the one in `twa-manifest.json`.
 
-Share-target check: in YouTube or Chrome tap Share, pick the notes app, and the add-note screen opens with the link prefilled. If a browser address bar shows, the asset links don't match the signing key.
+Share-target check: in YouTube or Chrome tap Share, pick the notes app, and the add-note screen opens with the link prefilled (also after signing in, if you were signed out). After this change the TWA must be rebuilt for the POST share target. If a browser address bar shows, the asset links don't match the signing key.
 
 ## Ralph
 
