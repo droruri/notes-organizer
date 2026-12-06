@@ -1,8 +1,9 @@
-import type { Note } from '@notes/shared';
+import { EMPTY_SUGGESTION, Note, NoteCreated } from '@notes/shared';
 import { describe, expect, it } from 'vite-plus/test';
 import { parseNoteRoute, routeNoteId } from './noteRoute';
 
-const note = {
+// Parsed, not cast: a fixture that drifts from the schema fails here, not in a route test.
+const note = Note.parse({
   id: '00000000-0000-4000-8000-000000000001',
   clientId: '00000000-0000-4000-9000-000000000001',
   title: 'Plan',
@@ -10,11 +11,20 @@ const note = {
   status: null,
   workspaceId: '00000000-0000-4000-8000-0000000000aa',
   importance: null,
+  urgency: null,
+  dueDate: null,
+  snoozedUntil: null,
+  remindAt: null,
+  proposed: null,
+  unreadLinks: [],
+  categoryIds: [],
+  tagIds: [],
+  hasAudio: false,
+  attachments: [],
   checklist: [],
-  category: null,
   createdAt: '2026-10-25T00:00:00.000Z',
   updatedAt: '2026-10-25T00:00:00.000Z',
-} as unknown as Note;
+});
 
 describe('parseNoteRoute', () => {
   it('shows the list on the root and on unknown paths', () => {
@@ -45,9 +55,8 @@ describe('parseNoteRoute', () => {
   });
 
   it('reviews a well-formed draft and redirects on bad history state', () => {
-    const created = { note, suggestion: { category: null, tags: [], newCategory: null } };
-    const ok = parseNoteRoute('/review', created, []);
-    expect(ok.kind === 'review' || ok.kind === 'redirect').toBe(true);
+    const created = NoteCreated.parse({ note, suggestion: EMPTY_SUGGESTION });
+    expect(parseNoteRoute('/review', created, [])).toEqual({ kind: 'review', created });
     expect(parseNoteRoute('/review', null, [])).toEqual({ kind: 'redirect' });
     expect(parseNoteRoute('/review', { note: 1 }, [])).toEqual({ kind: 'redirect' });
   });

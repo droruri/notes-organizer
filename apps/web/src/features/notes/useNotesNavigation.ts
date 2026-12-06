@@ -17,7 +17,7 @@ const ListView = z.enum(['today', 'board']);
 /** Where the notes screen is, and how it moves: `open` keeps the list's `?tag=` on every page. */
 export function useNotesNavigation() {
   const navigate = useNavigate();
-  const { pathname, search, state } = useLocation();
+  const { pathname, search, state: locationState } = useLocation();
   const [searchParams] = useSearchParams();
   const parsed = ListView.safeParse(searchParams.get('view'));
   const view: 'list' | 'today' | 'board' = parsed.success ? parsed.data : 'list';
@@ -31,5 +31,7 @@ export function useNotesNavigation() {
     if (isPushed(to)) pushWithTransition(go);
     else go();
   };
-  return { pathname, state: state as unknown, view, openId, open };
+  // react-router types the history state as `any`; it stays untrusted until `parseNoteRoute` parses it.
+  const state: unknown = locationState;
+  return { pathname, state, view, openId, open };
 }
