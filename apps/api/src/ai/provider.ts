@@ -244,6 +244,9 @@ export function createAiFromModels({
           schema,
           system,
           prompt,
+          // Groq's strict mode needs every key in `required`; our schemas are lenient on purpose
+          // and parsed right below, so best-effort JSON is enough. Only the Groq fallback reads it.
+          providerOptions: { groq: { strictJsonSchema: false } },
         });
         const parsed = schema.safeParse(object);
         return parsed.success
