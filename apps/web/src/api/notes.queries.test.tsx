@@ -3,7 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { Note } from '@notes/shared';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { api } from '../lib/api';
+import { reportNetworkFailure, reportServerReachable } from '../features/offline/useOnline';
+import { api, PROBE_MS, SLOW_SAVE_MS } from '../lib/api';
 import {
   notesKeys,
   useChangeNoteStatus,
@@ -96,5 +97,46 @@ describe('create hooks', () => {
     act(() => result.current.mutate({ audio: new Blob(['a']), meta }));
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(spy.mock.calls[0]?.[2]).toBeInstanceOf(AbortSignal);
+  });
+
+  describe('create hooks and the server failure window', () => {
+    afterEach(() => {
+      reportServerReachable();
+      vi.useRealTimers();
+    });
+
+    /** Runs a create whose save and `/health` probe both hang; true if it gave up after SLOW_SAVE_MS + PROBE_MS. */
+    async function gaveUpAtQuickDeadline() {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      // A probe that times out after PROBE_MS, as `AbortSignal.timeout(PROBE_MS)` does for `quick`.
+      vi.spyOn(api, 'health').mockImplementation(
+        () =>
+          new Promise((_, rej) =>
+            setTimeout(() => rej(new DOMException('t', 'TimeoutError')), PROBE_MS),
+          ),
+      );
+      vi.spyOn(api, 'createNote').mockImplementation(
+        (_input, signal) =>
+          new Promise((_, rej) =>
+            signal?.addEventListener('abort', () => rej(new DOMException('a', 'AbortError'))),
+          ),
+      );
+      const { wrapper } = setup();
+      const { result } = renderHook(() => useCreateNote(), { wrapper });
+      act(() => result.current.mutate({ body: 'x', ...meta }));
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_SAVE_MS + PROBE_MS + 1));
+      await act(() => vi.advanceTimersByTimeAsync(1000)); // the mutation starts a tick late; let it notify
+      return result.current.isError;
+    }
+
+    it('useCreateNote gives up at the quick deadline inside the failure window', async () => {
+      reportNetworkFailure();
+      expect(await gaveUpAtQuickDeadline()).toBe(true);
+    });
+
+    it('useCreateNote keeps waiting past it when nothing failed lately', async () => {
+      expect(await gaveUpAtQuickDeadline()).toBe(false);
+    });
   });
 });

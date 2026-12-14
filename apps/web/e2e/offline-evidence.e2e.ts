@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loadOfflineChunks, signIn, unique } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const banner = (page: import('@playwright/test').Page) =>
+const banner = (page: Page) =>
   page
     .getByRole('status')
     .filter({ hasText: /אין חיבור|השרת לא עונה/ })
