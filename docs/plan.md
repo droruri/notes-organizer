@@ -399,11 +399,17 @@ and Re-analyze are the safety net.
 - Back online with a non-empty outbox → `OutboxDialog` lists the items; each opens in the
   NoteEditor; Confirm → `POST /notes` with its `clientId` (idempotent, safe to retry) → the
   returned draft continues in the normal review → the item leaves the outbox.
-- **Slow server:** a new note (text or voice) with no answer after 8 s triggers a 3 s `/health`
-  probe (`withServerWatch` in `lib/api.ts`, used by the create hooks). Probe fails → the request is
-  aborted and rejects with `ApiNetworkError`, so the existing outbox path queues it (same
-  `clientId`, idempotent resend). Probe answers (AI just slow) → keep waiting. Any successful
-  query ends the 30 s offline window early (`reportServerReachable`, `QueryCache.onSuccess`).
+- **Slow server:** a new note (text or voice) with no answer after 8 s triggers a `/health` probe
+  (`withServerWatch` in `lib/api.ts`, used by the create hooks). A Render free instance that is
+  asleep holds requests for 30-60 s, so a silent server is not a dead one. The save gives up (the
+  request is aborted and rejects with `ApiNetworkError`, so the existing outbox path queues it:
+  same `clientId`, idempotent resend) only on real evidence: the probe got no HTTP answer at all
+  (`ApiNetworkError`), or 60 s (`GIVE_UP_MS`) passed since the save started. A probe that answers
+  (AI just slow) or hangs (server waking) keeps waiting. While a recent no-answer failure is still
+  in its 30 s window (`quick`), a probe that hangs past 3 s gives up at 11 s, as before. Any HTTP
+  answer, to a query or a mutation (4xx/5xx included), ends the 30 s offline window early
+  (`reportResult` in `useOnline.ts`, wired to `QueryCache` and `MutationCache`). Saves always try
+  the server first and queue straight away only when `navigator.onLine` is false.
   While `navigator.onLine` but `useOnline()` is false the banner says the server isn't answering.
 - **Self-healing sync:** when `useOnline()` turns true and the tab is focused, active queries in the
   error state are refetched (`useRefetchOnReconnect` in `App.tsx`) — at most every 30 s while the

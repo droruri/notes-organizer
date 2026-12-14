@@ -220,31 +220,51 @@ async function chat(
   }
 }
 
-/** No answer to a save after this long, and the server is suspected asleep. */
+/** No answer to a save after this long: probe `/health` to see whether the server is there. */
 export const SLOW_SAVE_MS = 8000;
-/** How long the `/health` probe gets before the server counts as not answering. */
+/** With a recent failure (`quick`), a probe that hangs this long counts as the server not answering. */
 export const PROBE_MS = 3000;
+/**
+ * Hard cap from the start of a save. A Render free instance that is asleep holds requests for
+ * 30-60 s while it wakes, so a silent probe is not proof of a dead server; no answer by now is.
+ */
+export const GIVE_UP_MS = 60_000;
 
 /**
- * Runs a save, and if it has no answer after SLOW_SAVE_MS probes `/health`. A server that
- * doesn't answer the probe either is asleep: the save is aborted and rejects with
- * `ApiNetworkError`, so the caller queues it. A slow AI answer (health OK) keeps waiting.
+ * Runs a save, and if it has no answer after SLOW_SAVE_MS probes `/health`. It gives up (aborts
+ * and rejects with `ApiNetworkError`, so the caller queues it) only on real evidence: the probe
+ * got no HTTP answer at all (`ApiNetworkError`), or GIVE_UP_MS passed. A probe that answers (a slow
+ * AI answer) or hangs (a server waking up) keeps the save waiting. With `quick` (a no-answer
+ * failure happened lately) a probe that hangs past PROBE_MS also gives up: a sleeping server and
+ * a network that hangs look the same, so the long wait is only for when nothing has failed lately.
  */
-export function withServerWatch<T>(send: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export function withServerWatch<T>(
+  send: (signal: AbortSignal) => Promise<T>,
+  { quick = false }: { quick?: boolean } = {},
+): Promise<T> {
   const controller = new AbortController();
   let gaveUp = false;
   let settled = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timers: ReturnType<typeof setTimeout>[] = [];
   const watchdog = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      api.health(AbortSignal.timeout(PROBE_MS)).catch(() => {
-        if (settled) return;
-        gaveUp = true;
-        console.warn('create note: server not answering; queued');
-        controller.abort();
-        reject(new ApiNetworkError('server not answering'));
-      });
-    }, SLOW_SAVE_MS);
+    const giveUp = () => {
+      if (settled || gaveUp) return;
+      gaveUp = true;
+      console.warn('create note: server not answering; queued');
+      controller.abort();
+      reject(new ApiNetworkError('server not answering'));
+    };
+    timers.push(
+      setTimeout(() => {
+        api.health(AbortSignal.timeout(quick ? PROBE_MS : GIVE_UP_MS)).catch((err: unknown) => {
+          // Any HTTP answer means the server is there. A hang only counts when `quick`.
+          if (err instanceof ApiNetworkError || (quick && !(err instanceof ApiRequestError))) {
+            giveUp();
+          }
+        });
+      }, SLOW_SAVE_MS),
+      setTimeout(giveUp, GIVE_UP_MS),
+    );
   });
   return Promise.race([
     send(controller.signal).catch((err: unknown) => {
@@ -254,7 +274,7 @@ export function withServerWatch<T>(send: (signal: AbortSignal) => Promise<T>): P
     watchdog,
   ]).finally(() => {
     settled = true;
-    clearTimeout(timer);
+    timers.forEach(clearTimeout);
   });
 }
 
