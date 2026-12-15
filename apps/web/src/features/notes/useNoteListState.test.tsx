@@ -5,10 +5,10 @@ import { EMPTY_FILTER, type Note, type NoteSort, type Workspace } from '@notes/s
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { api, ApiNetworkError } from '../../lib/api';
 
-const net = vi.hoisted(() => ({ online: true, failure: vi.fn() }));
+const net = vi.hoisted(() => ({ online: true, failing: false }));
 vi.mock('../offline/useOnline', () => ({
   useOnline: () => net.online,
-  reportNetworkFailure: net.failure,
+  serverFailing: () => net.failing,
 }));
 
 import { useNoteListState } from './useNoteListState';
@@ -71,7 +71,6 @@ function setup(props: Partial<Parameters<typeof useNoteListState>[0]> = {}) {
 
 beforeEach(() => {
   net.online = true;
-  net.failure.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -118,13 +117,12 @@ describe('useNoteListState', () => {
     expect(result.current.smartPending).toBe(false);
   });
 
-  it('smart search failure raises a notice tied to the text, and reports network errors', async () => {
+  it('smart search failure raises a notice tied to the text', async () => {
     vi.spyOn(api, 'filterFromText').mockRejectedValue(new ApiNetworkError());
     const { result } = setup();
     act(() => result.current.setFilter({ ...EMPTY_FILTER, text: 'q' }));
     act(() => result.current.smartSearch('q'));
     await waitFor(() => expect(result.current.smartNotice).toBe('failed'));
-    expect(net.failure).toHaveBeenCalled();
     act(() => result.current.setFilter({ ...EMPTY_FILTER, text: 'other' }));
     expect(result.current.smartNotice).toBeNull();
   });

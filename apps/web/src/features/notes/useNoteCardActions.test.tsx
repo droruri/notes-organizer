@@ -5,10 +5,10 @@ import { type Note } from '@notes/shared';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { api } from '../../lib/api';
 
-const net = vi.hoisted(() => ({ online: true, failure: vi.fn() }));
+const net = vi.hoisted(() => ({ online: true, failing: false }));
 vi.mock('../offline/useOnline', () => ({
   useOnline: () => net.online,
-  reportNetworkFailure: net.failure,
+  serverFailing: () => net.failing,
 }));
 
 import { useNoteCardActions } from './useNoteCardActions';
