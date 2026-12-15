@@ -1,6 +1,6 @@
 {
   "packageId": "app.notes.organizer",
-  "host": "notes-web.pages.dev",
+  "host": "notes-web-cob.pages.dev",
   "name": "הפתקים שלי",
   "launcherName": "הפתקים שלי",
   "display": "standalone",
@@ -13,9 +13,9 @@
   "backgroundColor": "#f3f5f2",
   "enableNotifications": true,
   "startUrl": "/",
-  "iconUrl": "https://notes-web.pages.dev/icon-512.png",
-  "maskableIconUrl": "https://notes-web.pages.dev/icon-maskable-512.png",
-  "webManifestUrl": "https://notes-web.pages.dev/manifest.webmanifest",
+  "iconUrl": "https://notes-web-cob.pages.dev/icon-512.png",
+  "maskableIconUrl": "https://notes-web-cob.pages.dev/icon-maskable-512.png",
+  "webManifestUrl": "https://notes-web-cob.pages.dev/manifest.webmanifest",
   "shareTarget": {
     "action": "/share-target",
     "method": "POST",
