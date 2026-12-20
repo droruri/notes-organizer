@@ -11,10 +11,9 @@ vi.mock('idb-keyval', () => ({
   set: async (k: string, v: unknown) => void store.set(k, v),
   del: async (k: string) => void store.delete(k),
 }));
-const net = vi.hoisted(() => ({ online: true, failure: vi.fn() }));
+const net = vi.hoisted(() => ({ online: true }));
 vi.mock('../offline/useOnline', () => ({
   useOnline: () => net.online,
-  reportNetworkFailure: net.failure,
 }));
 vi.mock('../share/shareTarget', () => ({ clearShare: vi.fn() }));
 
@@ -73,6 +72,7 @@ beforeEach(() => {
   localStorage.clear();
   store.clear();
   net.online = true;
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -87,8 +87,8 @@ describe('useNoteCapture', () => {
     expect(readOutbox()).toEqual([]);
   });
 
-  it('queues the note when offline', async () => {
-    net.online = false;
+  it('queues the note without calling the API when the device is offline', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
     const spy = vi.spyOn(api, 'createNote');
     const { result, goBack, showOffline } = setup();
     act(() => result.current.setText('later'));
@@ -101,6 +101,32 @@ describe('useNoteCapture', () => {
     expect(showOffline).toHaveBeenCalledWith('saved');
   });
 
+  it('still tries the server inside the failure window, and queues if it is still down', async () => {
+    net.online = false;
+    const spy = vi.spyOn(api, 'createNote').mockResolvedValue(draft);
+    const { result, onDraft } = setup();
+    act(() => result.current.setText('retry'));
+    act(() => result.current.submitText());
+    await waitFor(() => expect(onDraft).toHaveBeenCalledWith(draft));
+    expect(spy).toHaveBeenCalledOnce();
+    expect(readOutbox()).toEqual([]);
+  });
+
+  it('sends a voice note when the device is online, and queues it when offline', async () => {
+    const spy = vi.spyOn(api, 'createVoiceNote').mockResolvedValue(draft);
+    const first = setup();
+    act(() => first.result.current.submitVoice(new Blob(['a'])));
+    await waitFor(() => expect(first.onDraft).toHaveBeenCalledWith(draft));
+    expect(spy).toHaveBeenCalledOnce();
+
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    const second = setup();
+    act(() => second.result.current.submitVoice(new Blob(['b'])));
+    await waitFor(() => expect(second.goBack).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledOnce();
+    expect(readOutbox()).toMatchObject([{ body: '' }]);
+  });
+
   it('queues on a network error with the same clientId, and resend removes it', async () => {
     const spy = vi
       .spyOn(api, 'createNote')
@@ -110,7 +136,6 @@ describe('useNoteCapture', () => {
     act(() => result.current.setText('flaky'));
     act(() => result.current.submitText());
     await waitFor(() => expect(result.current.outbox).toHaveLength(1));
-    expect(net.failure).toHaveBeenCalled();
     const entry = result.current.outbox[0];
     expect(entry?.clientId).toBe(spy.mock.calls[0]?.[0].clientId);
 

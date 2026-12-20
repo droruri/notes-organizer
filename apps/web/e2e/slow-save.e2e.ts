@@ -5,20 +5,18 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 const savePosts = (route: Route) => route.request().method() === 'POST';
 
-test('a save to a sleeping server is queued, then sent once when it answers', async ({ page }) => {
+test('a save whose server probe finds nothing is queued, then sent once when it answers', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   const body = unique('slow save e2e');
   await signIn(page);
 
-  // The server hangs: neither the save nor the health probe is answered.
+  // The save hangs and the health probe gets no HTTP answer at all (#404: a probe that merely hangs
+  // is no longer proof, a server waking up holds requests for a minute): that is real evidence.
   const held: Route[] = [];
-  const hold = (route: Route) => {
-    if (route.request().method() === 'POST' || route.request().url().endsWith('/health')) {
-      held.push(route);
-    } else void route.fallback();
-  };
-  await page.route('**/notes', (r) => (savePosts(r) ? hold(r) : r.fallback()));
-  await page.route('**/health', hold);
+  await page.route('**/notes', (r) => (savePosts(r) ? held.push(r) : r.fallback()));
+  await page.route('**/health', (r) => r.abort('internetdisconnected'));
 
   await page.getByRole('button', { name: 'פתק חדש' }).first().click();
   await page.getByRole('textbox', { name: 'טקסט' }).fill(body);

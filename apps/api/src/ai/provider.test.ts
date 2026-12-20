@@ -126,6 +126,50 @@ describe('slow primary', () => {
   });
 });
 
+describe('Groq fallback for extract', () => {
+  it('asks for non-strict JSON, so schemas with optional keys are accepted', async () => {
+    // Groq's strict mode rejects any schema whose optional keys are missing from `required`.
+    const bodies: unknown[] = [];
+    const groq = createGroq({
+      apiKey: 'unused',
+      // Stand-in for Groq's HTTP API: no network.
+      fetch: async (_url, init) => {
+        if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body));
+        return Response.json({
+          id: 'r',
+          created: 0,
+          model: 'm',
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: '{"a":"x"}' },
+              finish_reason: 'stop',
+            },
+          ],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        });
+      },
+    });
+    const ai = createAiFromModels({
+      classify: withFallback(generating(new Error('down')), groq('m'), vi.fn()),
+      chat: streaming('unused'),
+      transcription,
+    });
+    const lenient = z.object({ a: z.string(), b: z.string().nullish() });
+    expect(await ai.extract({ schema: lenient, system: 's', prompt: 'p' })).toEqual({
+      ok: true,
+      value: { a: 'x' },
+    });
+    expect(bodies).toEqual([
+      expect.objectContaining({
+        response_format: expect.objectContaining({
+          json_schema: expect.objectContaining({ strict: false }),
+        }),
+      }),
+    ]);
+  });
+});
+
 describe('AI_FAKE chat script', () => {
   const ask = async (question: string) => {
     const ai = createAi({ AI_FAKE: '1' } as AiEnv);

@@ -11,9 +11,8 @@ import {
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFilterFromText } from '../../api';
-import { ApiNetworkError } from '../../lib/api';
 import { apiLocale, localToday } from '../../lib/i18n';
-import { reportNetworkFailure, useOnline } from '../offline/useOnline';
+import { useOnline } from '../offline/useOnline';
 import { rankCategories } from './categoryRank';
 import { todayGroups } from './todayGroups';
 
@@ -72,10 +71,7 @@ export function useNoteListState({
           setFilter(res.filter);
           setUnderstood(res.filter);
         },
-        onError: (err) => {
-          if (err instanceof ApiNetworkError) reportNetworkFailure();
-          setSmartNotice({ kind: 'failed', text: filter.text });
-        },
+        onError: () => setSmartNotice({ kind: 'failed', text: filter.text }),
         onSettled: () => setSmartPending(false),
       },
     );

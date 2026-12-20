@@ -11,7 +11,6 @@ import {
   removeFromOutbox,
   type OutboxEntry,
 } from '../offline/outbox';
-import { reportNetworkFailure, useOnline } from '../offline/useOnline';
 import { clearShare } from '../share/shareTarget';
 import type { NotesToastsHandle } from './NotesToasts';
 
@@ -33,7 +32,6 @@ export function useNoteCapture({
   goBack: () => void;
 }) {
   const { i18n } = useTranslation();
-  const online = useOnline();
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [outbox, setOutbox] = useState(readOutbox);
@@ -88,7 +86,6 @@ export function useNoteCapture({
     noteTitle?: string,
   ) => {
     if (err instanceof ApiNetworkError) {
-      reportNetworkFailure();
       await saveOffline(body, audio, clientId, noteTitle);
     }
   };
@@ -144,14 +141,14 @@ export function useNoteCapture({
     title,
     setTitle,
     outbox,
-    /** Send the compose text, or queue it when offline. */
+    /** Send the compose text, or queue it when the device is offline. The server is always tried first. */
     submitText: () => {
-      if (online) sendNote(text, title, crypto.randomUUID());
+      if (navigator.onLine) sendNote(text, title, crypto.randomUUID());
       else void saveOffline(text, undefined, undefined, title);
     },
-    /** Send a recording, or queue it when offline. */
+    /** Send a recording, or queue it when the device is offline. */
     submitVoice: (audio: Blob) =>
-      online
+      navigator.onLine
         ? sendVoice(audio, title, crypto.randomUUID())
         : void saveOffline('', audio, undefined, title),
     sendQueued,
