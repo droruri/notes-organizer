@@ -38,9 +38,6 @@ export function reportResult(err?: unknown) {
   else if (err instanceof ApiNetworkError) reportNetworkFailure();
 }
 
-/** True during the RETRY_MS window after a request got no HTTP answer (read-only). */
-export const serverFailing = () => failed;
-
 function subscribe(listener: () => void) {
   const onOnline = () => {
     reportServerReachable();

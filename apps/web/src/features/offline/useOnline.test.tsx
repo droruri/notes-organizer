@@ -1,13 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vite-plus/test';
 import { ApiNetworkError, ApiRequestError } from '../../lib/api';
-import {
-  reportNetworkFailure,
-  reportResult,
-  reportServerReachable,
-  serverFailing,
-  useOnline,
-} from './useOnline';
+import { reportNetworkFailure, reportResult, reportServerReachable, useOnline } from './useOnline';
 
 describe('useOnline', () => {
   it('comes back online when the server is reported reachable', () => {
@@ -15,10 +9,8 @@ describe('useOnline', () => {
     expect(result.current).toBe(true);
     act(() => reportNetworkFailure());
     expect(result.current).toBe(false);
-    expect(serverFailing()).toBe(true);
     act(() => reportServerReachable());
     expect(result.current).toBe(true);
-    expect(serverFailing()).toBe(false);
   });
 });
 
