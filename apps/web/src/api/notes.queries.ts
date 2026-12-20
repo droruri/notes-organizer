@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ChecklistItem, Note, NoteEdit, NoteStatus } from '@notes/shared';
 import { api, withServerWatch } from '../lib/api';
-import { serverFailing } from '../features/offline/useOnline';
 import { syncNotes } from '../lib/noteStore';
 import { taxonomyKeys } from './taxonomy.queries';
 
@@ -33,7 +32,7 @@ export function useCreateNote() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: Parameters<typeof api.createNote>[0]) =>
-      withServerWatch((signal) => api.createNote(input, signal), { quick: serverFailing() }),
+      withServerWatch((signal) => api.createNote(input, signal)),
     onSuccess: () => invalidateTaxonomy(queryClient),
   });
 }
@@ -42,9 +41,7 @@ export function useCreateVoiceNote() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (v: { audio: Blob; meta: Parameters<typeof api.createVoiceNote>[1] }) =>
-      withServerWatch((signal) => api.createVoiceNote(v.audio, v.meta, signal), {
-        quick: serverFailing(),
-      }),
+      withServerWatch((signal) => api.createVoiceNote(v.audio, v.meta, signal)),
     onSuccess: () => invalidateTaxonomy(queryClient),
   });
 }

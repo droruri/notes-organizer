@@ -5,10 +5,9 @@ import { EMPTY_FILTER, type Note, type NoteSort, type Workspace } from '@notes/s
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { api, ApiNetworkError } from '../../lib/api';
 
-const net = vi.hoisted(() => ({ online: true, failing: false }));
+const net = vi.hoisted(() => ({ online: true }));
 vi.mock('../offline/useOnline', () => ({
   useOnline: () => net.online,
-  serverFailing: () => net.failing,
 }));
 
 import { useNoteListState } from './useNoteListState';

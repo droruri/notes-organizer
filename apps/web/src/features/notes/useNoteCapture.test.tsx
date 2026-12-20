@@ -11,10 +11,9 @@ vi.mock('idb-keyval', () => ({
   set: async (k: string, v: unknown) => void store.set(k, v),
   del: async (k: string) => void store.delete(k),
 }));
-const net = vi.hoisted(() => ({ online: true, failing: false }));
+const net = vi.hoisted(() => ({ online: true }));
 vi.mock('../offline/useOnline', () => ({
   useOnline: () => net.online,
-  serverFailing: () => net.failing,
 }));
 vi.mock('../share/shareTarget', () => ({ clearShare: vi.fn() }));
 
@@ -73,7 +72,6 @@ beforeEach(() => {
   localStorage.clear();
   store.clear();
   net.online = true;
-  net.failing = false;
   Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -105,7 +103,6 @@ describe('useNoteCapture', () => {
 
   it('still tries the server inside the failure window, and queues if it is still down', async () => {
     net.online = false;
-    net.failing = true;
     const spy = vi.spyOn(api, 'createNote').mockResolvedValue(draft);
     const { result, onDraft } = setup();
     act(() => result.current.setText('retry'));
