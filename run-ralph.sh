@@ -32,7 +32,9 @@ LOCK_LABEL="ralph:running"
 # phases are mechanical (relay findings, fix, merge) and always run on RALPH_CHEAP_MODEL.
 RALPH_MODEL="${RALPH_MODEL:-sonnet}"
 RALPH_CHEAP_MODEL="${RALPH_CHEAP_MODEL:-haiku}"
-RALPH_SETTINGS='{"disableAllHooks":true,"enabledPlugins":{"mattpocock-skills@claude-plugins-official":true,"caveman@caveman":true}}'
+# skillOverrides hides skills no ralph run has used and no instruction names (counted over every
+# run in logs/ by scripts/ralph-stats.py); they stay available in interactive sessions.
+RALPH_SETTINGS='{"disableAllHooks":true,"enabledPlugins":{"mattpocock-skills@claude-plugins-official":false,"caveman@caveman":true},"skillOverrides":{"bug-hunt":"off","plan-approaches":"off","plan-explainer":"off","design":"off","doctor":"off","plugin-authoring":"off"}}'
 # `./run-ralph.sh <issue>` runs just that issue (all three phases) and exits.
 ONLY_ISSUE="${1:-}"
 if [ -n "$ONLY_ISSUE" ] && ! [[ "$ONLY_ISSUE" =~ ^[0-9]+$ ]]; then
@@ -44,6 +46,13 @@ mkdir -p "$LOGS_DIR"
 [ -f "$COST_LEDGER" ] || printf 'date\tissue\tphase\tmodel\tturns\tcost_usd\tseconds\terror\n' > "$COST_LEDGER"
 gh label create "$LOCK_LABEL" --repo "$REPO" --color FBCA04 \
   --description "A ralph run is working on this issue" --force > /dev/null 2>&1 || true
+
+# Inside herdr (hc), feed this run's live stats to the Herdr app's session-stats panel: phase,
+# model, loaded context, skills used, and each subagent's status and last command
+# (scripts/ralph-stats.py; it exits when this loop does).
+if [ -n "${HC_TERMINAL_ID:-}" ]; then
+  python3 "$RALPH_HOME/scripts/ralph-stats.py" "$LOGS_DIR" "$$" "$HC_TERMINAL_ID" &
+fi
 
 issue_state() {
   gh api "repos/$REPO/issues/$ISSUE_NUM" \
@@ -94,9 +103,9 @@ run_claude() {
   # The fixed context (tool, skill and agent definitions, plugin hooks) is re-sent on every turn,
   # so load only what the instructions use: --tools lists the tools they call, an empty MCP
   # config loads no MCP servers, and --setting-sources project with --settings enables just the
-  # two plugins they need (mattpocock-skills for the tdd skill, caveman for the reviewer and
-  # investigator agents) instead of the user's whole set. $RALPH_SETTINGS also switches hooks off
-  # (the Stop hook already skips ralph runs).
+  # one plugin they need (caveman, for the reviewer and investigator agents) instead of the user's
+  # whole set and hides unused skills. $RALPH_SETTINGS also switches hooks off (the Stop hook
+  # already skips ralph runs).
   (cd "$WORKTREE" && CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1 CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS=1 \
     claude --model "$model" --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
     --tools Bash,Read,Edit,Write,Skill,Agent --setting-sources project --settings "$RALPH_SETTINGS" \

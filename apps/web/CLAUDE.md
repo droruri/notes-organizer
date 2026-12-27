@@ -66,7 +66,8 @@ pnpm --filter @notes/web e2e        # Playwright (prefer the e2e agent, see belo
 - Never define a component inside another component. A nested component is a new type on every
   render, so React unmounts and remounts it (losing state and focus). Define it at module level
   and pass props.
-- Before writing UI components, load the UI skills: `ui-ux-pro-max:ui-ux-pro-max` (modern
+- Before planning, designing or writing UI (feature ideas and plans included), load the UI
+  skills: `ui-ux-pro-max:ui-ux-pro-max` (modern
   design), `vercel-react-best-practices` (React best practices), `frontend-design`, `ui-skills`,
   `improve-animations`, `improve-react` and `better-ui`.
 - Offline: writes go to the outbox (`features/offline/`), parsed with Zod on read. Editing stays
