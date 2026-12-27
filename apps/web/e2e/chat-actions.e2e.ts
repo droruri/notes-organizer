@@ -1,6 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn, unique, openMenu } from './helpers';
 
+/**
+ * Closes the chat and waits until it is gone: it goes back in history only when its exit animation
+ * ends, and that late "back" would undo a navigation started meanwhile.
+ */
+async function closeChat(page: Page) {
+  const chat = page.getByRole('dialog', { name: 'שאלות על הפתקים' });
+  await chat.getByRole('button', { name: 'סגירה' }).click();
+  await expect(chat).toHaveCount(0);
+}
+
 /** Replaces the model with a scripted SSE answer: one `data-actions` part with the given actions. */
 async function scriptChat(page: Page, names: string[]) {
   const part = {
@@ -42,7 +52,7 @@ test('"approve all" applies the chat action cards in one request', async ({ page
   expect(applyPosts).toHaveLength(1);
   expect(JSON.parse(applyPosts[0] ?? '{}').actions).toHaveLength(3);
 
-  await chat.getByRole('button', { name: 'סגירה' }).click();
+  await closeChat(page);
   await openMenu(page);
   await page.getByRole('menuitem', { name: 'קטגוריות ותגיות' }).click();
   for (const name of names) await expect(page.getByText(name, { exact: true })).toBeVisible();
@@ -99,7 +109,7 @@ test('"approve all" recolors several categories from chat', async ({ page }) => 
   await chat.getByRole('button', { name: 'לאשר הכול (2)' }).click();
   await expect(chat.getByText('בוצע', { exact: true })).toHaveCount(2);
 
-  await chat.getByRole('button', { name: 'סגירה' }).click();
+  await closeChat(page);
   await openMenu(page);
   await page.getByRole('menuitem', { name: 'קטגוריות ותגיות' }).click();
   for (const name of names) {

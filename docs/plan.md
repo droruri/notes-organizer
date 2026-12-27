@@ -458,7 +458,7 @@ and Re-analyze are the safety net.
 Google provider, Render API service (env incl. `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`,
 `JINA_API_KEY` when set,
 `ALLOWED_EMAILS`, `SUPABASE_URL`, `WEB_ORIGIN`), Cloudflare Pages for the web, cron-job.org
-keep-alive (`/health` every 14 min 07:00–23:00; `/health?deep=1` daily) and a reminders job
+keep-alive (`/health` every 14 min 06:00–23:00; `/health?deep=1` daily) and a reminders job
 (`POST /cron/reminders` every 5 min, header `x-cron-secret`; one send per note per slot via
 `reminder_sends`). VAPID keys, `CRON_SECRET` go to Render, `VITE_VAPID_PUBLIC_KEY` to Pages. Idempotent; each step
 skips with a warning when its key is missing.

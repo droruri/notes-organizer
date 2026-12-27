@@ -11,6 +11,8 @@ test.describe('phone', () => {
     const tag = unique('b');
     await composeNote(page, `board ${tag}`);
     await page.getByRole('button', { name: 'שמירה' }).click();
+    // Saving goes back to the list by itself; a goto before that is aborted.
+    await expect(page.locator('li', { hasText: `board ${tag}` })).toBeVisible();
     await page.goto('/?view=board');
     const todo = page.getByRole('radio', { name: /^לביצוע \(\d+\)$/ });
     await expect(todo).toBeVisible();
@@ -34,6 +36,8 @@ test.describe('desktop', () => {
     const tag = unique('d');
     await composeNote(page, `wide ${tag}`);
     await page.getByRole('button', { name: 'שמירה' }).click();
+    // Saving goes back to the list by itself; a goto before that is aborted.
+    await expect(page.locator('li', { hasText: `wide ${tag}` })).toBeVisible();
     await page.goto('/?view=board');
     await expect(page.getByRole('heading', { level: 3, name: /^לביצוע/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 3, name: /^הושלם/ })).toBeVisible();

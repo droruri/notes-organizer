@@ -22,6 +22,9 @@ const WORKSPACE_SPECS = [
   'today-badge.e2e.ts',
 ];
 const SETTINGS_SPECS = ['form-settings.e2e.ts', 'quick-actions.e2e.ts', 'category-pin.e2e.ts'];
+// Signing out revokes every session of the dev user on the server, so a spec running alongside that
+// has to refresh its token (expired-session) would be signed out too.
+const SIGN_OUT_SPECS = ['menu.e2e.ts', 'auth-session.e2e.ts'];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -33,7 +36,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: devices['Desktop Chrome'],
-      testIgnore: [...SETTINGS_SPECS, ...WORKSPACE_SPECS],
+      testIgnore: [...SETTINGS_SPECS, ...SIGN_OUT_SPECS, ...WORKSPACE_SPECS],
     },
     ...WORKSPACE_SPECS.map((spec, i) => ({
       name: `workspaces-${i + 1}`,
@@ -42,11 +45,12 @@ export default defineConfig({
       dependencies: [i === 0 ? 'chromium' : `workspaces-${i}`],
     })),
     // These change, or compare a snapshot of, the dev user's settings and category strip that every
-    // other spec shares (hidden fields, quick actions, pins), so they run after the rest finishes.
+    // other spec shares (hidden fields, quick actions, pins) or end its sessions, so they run after
+    // the rest finishes.
     {
       name: 'settings',
       use: devices['Desktop Chrome'],
-      testMatch: SETTINGS_SPECS,
+      testMatch: [...SETTINGS_SPECS, ...SIGN_OUT_SPECS],
       dependencies: [`workspaces-${WORKSPACE_SPECS.length}`],
     },
   ],

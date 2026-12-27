@@ -293,8 +293,8 @@ else
         api PUT "$C/jobs" "$CRONJOB_API_KEY" "$job" >/dev/null && ok "created '$1'" || fail "'$1'"
       fi
     }
-    # Every 14 min, 07:00–23:00.
-    upsert "$KEEPALIVE" "$API_URL/health" "$(jq -nc '[range(7; 23)]')" '[0,14,28,42,56]'
+    # Every 14 min, 06:00–23:00.
+    upsert "$KEEPALIVE" "$API_URL/health" "$(jq -nc '[range(6; 23)]')" '[0,14,28,42,56]'
     # Once a day: one DB query so hosted Supabase never pauses.
     upsert "$DEEP" "$API_URL/health?deep=1" '[12]' '[0]'
 
