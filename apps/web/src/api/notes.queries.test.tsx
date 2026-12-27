@@ -109,19 +109,6 @@ describe('create hooks', () => {
       vi.useFakeTimers();
       // Something else got no answer just before the save (the offline window is on).
       reportNetworkFailure();
-      // `AbortSignal.timeout` runs on the real clock; drive it with the fake one, as in a browser.
-      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-        const c = new AbortController();
-        setTimeout(() => c.abort(new DOMException('t', 'TimeoutError')), ms);
-        return c.signal;
-      });
-      // The `/health` probe hangs until its own signal fires, like a sleeping server.
-      vi.spyOn(api, 'health').mockImplementation(
-        (signal) =>
-          new Promise((_, rej) =>
-            signal?.addEventListener('abort', () => rej(new DOMException('t', 'TimeoutError'))),
-          ),
-      );
       // The server wakes and answers the save after 35 s (measured on the hosted API).
       const created: NoteCreated = { note: note('n1'), suggestion: EMPTY_SUGGESTION };
       vi.spyOn(api, 'createNote').mockImplementation(

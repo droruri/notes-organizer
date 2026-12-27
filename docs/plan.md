@@ -399,16 +399,13 @@ and Re-analyze are the safety net.
 - Back online with a non-empty outbox → `OutboxDialog` lists the items; each opens in the
   NoteEditor; Confirm → `POST /notes` with its `clientId` (idempotent, safe to retry) → the
   returned draft continues in the normal review → the item leaves the outbox.
-- **Slow server:** a new note (text or voice) with no answer after 8 s triggers a `/health` probe
-  (`withServerWatch` in `lib/api.ts`, used by the create hooks). A Render free instance that is
-  asleep holds requests while it wakes (about 35 s measured, over 60 s seen on a phone), so a
-  silent server is not a dead one. The save gives up (the request is aborted and rejects with
-  `ApiNetworkError`, so the existing outbox path queues it: same `clientId`, idempotent resend)
-  only on real evidence: the probe got no HTTP answer at all (`ApiNetworkError`), or 90 s
-  (`GIVE_UP_MS`) passed since the save started. A probe that answers (AI just slow) or hangs
-  (server waking) keeps waiting, even inside the 30 s offline window: a hiccup elsewhere in the app
-  (e.g. a refresh as the phone wakes) is no reason to give up on a sleeping server at 11 s. The
-  give-up warning names its reason (probe had no answer, or the 90 s cap). Any HTTP
+- **Slow server:** a new note (text or voice) waits up to 90 s (`GIVE_UP_MS`) for its answer
+  (`withServerWatch` in `lib/api.ts`, used by the create hooks). Silence before that is normal: the
+  server reads the note's links and asks the AI first (24 s seen), and a Render free instance that is
+  asleep holds requests while it wakes (about 35 s measured, over 60 s seen on a phone). The save is
+  queued (`ApiNetworkError`, so the outbox path takes it: same `clientId`, idempotent resend) only
+  when its own request fails at the network level or the 90 s pass. There is no `/health` probe: one
+  that failed by itself while the server was fine used to cancel healthy saves at 8 s. Any HTTP
   answer, to a query or a mutation (4xx/5xx included), ends the 30 s offline window early
   (`reportResult` in `useOnline.ts`, wired to `QueryCache` and `MutationCache`). Saves always try
   the server first and queue straight away only when `navigator.onLine` is false.
