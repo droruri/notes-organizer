@@ -8,13 +8,20 @@ import { formatDate } from './formatDate';
 import { Notice } from '../../ui/Notice';
 
 const UNDO_MS = 5000;
+const OFFLINE_TEXT = {
+  saved: 'offline.saved',
+  failed: 'offline.saveFailed',
+  deleteFailed: 'offline.deleteFailed',
+} as const;
 
 /** What `NotesScreen` can ask the toast stack to show. */
 export type NotesToastsHandle = {
   showImported: (result: ImportResult) => void;
   /** Name of the workspace a note was saved in, when it is not the current one. */
   showSavedIn: (name: string | null) => void;
-  showOffline: (notice: 'saved' | 'failed') => void;
+  showOffline: (notice: 'saved' | 'failed' | 'deleteFailed') => void;
+  /** Notes deleted from the device outbox; shows an undo. */
+  showQueuedDeleted: (ids: string[]) => void;
   showDeleted: (id: string) => void;
   showSnoozed: (id: string, day: string) => void;
   hideSnoozed: () => void;
@@ -26,6 +33,7 @@ export function NotesToasts({
   outboxCount,
   onShowUnread,
   onUndoSnooze,
+  onUndoQueuedDelete,
   onSaveFailedChange,
 }: {
   ref: Ref<NotesToastsHandle>;
@@ -33,15 +41,19 @@ export function NotesToasts({
   /** "Show" on the import toast: filter to notes with unread links. */
   onShowUnread: () => void;
   onUndoSnooze: (id: string) => void;
+  onUndoQueuedDelete: (ids: string[]) => void;
   /** The offline "save failed" notice appeared or went away. */
   onSaveFailedChange: (failed: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [imported, setImported] = useState<ImportResult | null>(null);
   const [savedIn, setSavedIn] = useState<string | null>(null);
-  const [offlineNotice, setOfflineNotice] = useState<'saved' | 'failed' | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<'saved' | 'failed' | 'deleteFailed' | null>(
+    null,
+  );
   const [snoozeUndo, setSnoozeUndo] = useState<{ id: string; day: string } | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
+  const [queuedUndo, setQueuedUndo] = useState<string[] | null>(null);
   const undo = useRestoreNote();
 
   // The flag follows the toast's own state, so a remount (which resets it) also clears it.
@@ -52,11 +64,13 @@ export function NotesToasts({
     showImported: setImported,
     showSavedIn: setSavedIn,
     showOffline: setOfflineNotice,
+    showQueuedDeleted: setQueuedUndo,
     showDeleted: setUndoId,
     showSnoozed: (id, day) => setSnoozeUndo({ id, day }),
     hideSnoozed: () => setSnoozeUndo(null),
   }));
   useTimeout(snoozeUndo, () => setSnoozeUndo(null), UNDO_MS);
+  useTimeout(queuedUndo, () => setQueuedUndo(null), UNDO_MS);
   useTimeout(undoId, () => setUndoId(null), UNDO_MS);
 
   const dismissOffline = () => setOfflineNotice(null);
@@ -109,7 +123,7 @@ export function NotesToasts({
               </button>
             }
           >
-            {t(offlineNotice === 'saved' ? 'offline.saved' : 'offline.saveFailed')}
+            {t(OFFLINE_TEXT[offlineNotice])}
           </Toast>
         )}
         {savedIn !== null && (
@@ -137,6 +151,24 @@ export function NotesToasts({
             }
           >
             {t('snooze.toast', { date: formatDate(snoozeUndo.day, i18n.language) })}
+          </Toast>
+        )}
+        {queuedUndo !== null && (
+          <Toast
+            actions={
+              <button
+                type="button"
+                onClick={() => {
+                  onUndoQueuedDelete(queuedUndo);
+                  setQueuedUndo(null);
+                }}
+                className="btn btn-sm"
+              >
+                {t('notes.undo')}
+              </button>
+            }
+          >
+            {t('offline.deleted', { count: queuedUndo.length })}
           </Toast>
         )}
         {undoId !== null && (

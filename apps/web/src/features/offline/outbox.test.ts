@@ -7,7 +7,14 @@ vi.mock('idb-keyval', () => ({
   del: async (k: string) => void store.delete(k),
 }));
 
-import { addToOutbox, readOutbox, readOutboxAudio, removeFromOutbox } from './outbox';
+import {
+  addToOutbox,
+  purgeOutbox,
+  readOutbox,
+  readOutboxAudio,
+  removeFromOutbox,
+  setOutboxDeleted,
+} from './outbox';
 
 const id = () => crypto.randomUUID();
 
@@ -73,5 +80,63 @@ describe('outbox', () => {
       throw new Error('quota');
     });
     expect(await addToOutbox({ clientId: id(), body: 'x' })).toBe(false);
+  });
+
+  it('soft-deletes, undoes with order and recording intact, and survives another add', async () => {
+    const a = id();
+    const b = id();
+    await addToOutbox({ clientId: a, body: 'a' }, new Blob(['x']));
+    await addToOutbox({ clientId: b, body: 'b' });
+    expect(setOutboxDeleted([a], true)).toBe(true);
+    expect(readOutbox().map((e) => e.clientId)).toEqual([b]);
+    await addToOutbox({ clientId: id(), body: 'c' });
+    expect(setOutboxDeleted([a], false)).toBe(true);
+    expect(readOutbox().map((e) => e.body)).toEqual(['a', 'b', 'c']);
+    expect(await readOutboxAudio(a)).toBeDefined();
+  });
+
+  it('purges only entries deleted over a minute ago, with their recordings', async () => {
+    const a = id();
+    const b = id();
+    await addToOutbox({ clientId: a, body: 'a' }, new Blob(['x']));
+    await addToOutbox({ clientId: b, body: 'b' }, new Blob(['y']));
+    setOutboxDeleted([a, b], true);
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 30_000);
+    await purgeOutbox();
+    expect(store.size).toBe(2);
+    vi.spyOn(Date, 'now').mockReturnValue(now + 61_000);
+    await purgeOutbox();
+    expect(store.size).toBe(0);
+    expect(localStorage.getItem('notes-outbox-v1')).toBe('[]');
+  });
+
+  it('returns false and warns when storage refuses the delete', async () => {
+    const a = id();
+    await addToOutbox({ clientId: a, body: 'a' });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    expect(setOutboxDeleted([a], true)).toBe(false);
+    expect(readOutbox()).toHaveLength(1);
+  });
+
+  it('keeps createdAt on undo, also when another note was sent meanwhile', async () => {
+    const a = id();
+    const b = id();
+    await addToOutbox({ clientId: a, body: 'a' });
+    await addToOutbox({ clientId: b, body: 'b' });
+    const before = readOutbox()[0];
+    setOutboxDeleted([a], true);
+    await removeFromOutbox(b);
+    setOutboxDeleted([a], false);
+    expect(readOutbox()).toEqual([before]);
+  });
+
+  it('loads entries stored before deletedAt existed', () => {
+    const old = { clientId: id(), body: 'old', createdAt: '2026-01-01T00:00:00Z', hasAudio: false };
+    localStorage.setItem('notes-outbox-v1', JSON.stringify([old]));
+    expect(readOutbox()).toEqual([old]);
   });
 });

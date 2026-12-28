@@ -399,6 +399,12 @@ and Re-analyze are the safety net.
 - Back online with a non-empty outbox → `OutboxDialog` lists the items; each opens in the
   NoteEditor; Confirm → `POST /notes` with its `clientId` (idempotent, safe to retry) → the
   returned draft continues in the normal review → the item leaves the outbox.
+- **Delete waiting notes:** `OutboxList` (used by `OutboxDialog` and the offline `PendingOutbox`)
+  has a trash button per note and "delete all" with 2+. Delete is a soft delete: the entry gets
+  `deletedAt` (epoch ms) and `readOutbox()` hides it; an undo toast (5 s) clears the flag, keeping
+  order, `createdAt` and the recording. `purgeOutbox()` (on app load and after each delete) really
+  removes entries deleted over 60 s ago, with their recordings. If storage refuses, the note stays
+  and an error toast shows. Works offline; disabled while a note is sending.
 - **Slow server:** a new note (text or voice) waits up to 90 s (`GIVE_UP_MS`) for its answer
   (`withServerWatch` in `lib/api.ts`, used by the create hooks). Silence before that is normal: the
   server reads the note's links and asks the AI first (24 s seen), and a Render free instance that is

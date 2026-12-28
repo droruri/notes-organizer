@@ -1,5 +1,5 @@
 import type { NoteCreated, Workspace } from '@notes/shared';
-import { useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCreateNote, useCreateVoiceNote } from '../../api';
 import { ApiNetworkError } from '../../lib/api';
@@ -8,7 +8,9 @@ import {
   addToOutbox,
   readOutbox,
   readOutboxAudio,
+  purgeOutbox,
   removeFromOutbox,
+  setOutboxDeleted,
   type OutboxEntry,
 } from '../offline/outbox';
 import { clearShare } from '../share/shareTarget';
@@ -40,6 +42,9 @@ export function useNoteCapture({
   // Separate instances for the outbox resend, so its failures never show on the compose form.
   const resend = useCreateNote();
   const resendVoice = useCreateVoiceNote();
+
+  // Notes deleted a minute or more ago are removed for good, with their recordings.
+  useEffect(() => void purgeOutbox(), []);
 
   const meta = (clientId: string = crypto.randomUUID(), workspaceId = workspace?.id) => ({
     clientId,
@@ -135,6 +140,23 @@ export function useNoteCapture({
     await onDraft(draft, false);
   };
 
+  /** Delete queued notes from the device with an undo toast. False (and a notice) when storage refuses. */
+  const deleteQueued = (ids: string[]) => {
+    const ok = setOutboxDeleted(ids, true);
+    if (!ok) {
+      toasts.current?.showOffline('deleteFailed');
+      return false;
+    }
+    setOutbox(readOutbox());
+    toasts.current?.showQueuedDeleted(ids);
+    void purgeOutbox();
+    return true;
+  };
+  const restoreQueued = (ids: string[]) => {
+    if (!setOutboxDeleted(ids, false)) toasts.current?.showOffline('deleteFailed');
+    setOutbox(readOutbox());
+  };
+
   return {
     text,
     setText,
@@ -152,6 +174,8 @@ export function useNoteCapture({
         ? sendVoice(audio, title, crypto.randomUUID())
         : void saveOffline('', audio, undefined, title),
     sendQueued,
+    deleteQueued,
+    restoreQueued,
     clear,
     textPending: create.isPending,
     textFailed: create.isError,

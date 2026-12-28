@@ -10,11 +10,13 @@ export const OutboxEntry = z.object({
   workspaceId: z.uuid().optional(),
   createdAt: z.string(),
   hasAudio: z.boolean(),
+  /** Epoch ms of a soft delete; the entry stays (for undo) until `purgeOutbox` removes it. */
+  deletedAt: z.number().optional(),
 });
 export type OutboxEntry = z.infer<typeof OutboxEntry>;
 
-/** The queued notes, oldest first. Bad entries are dropped with a warning; never throws. */
-export function readOutbox(): OutboxEntry[] {
+/** Every stored entry, soft-deleted ones included. Bad entries are dropped with a warning; never throws. */
+function readAll(): OutboxEntry[] {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw === null) return [];
@@ -36,6 +38,11 @@ export function readOutbox(): OutboxEntry[] {
   }
 }
 
+/** The queued notes, oldest first, without the ones deleted (and still undoable). */
+export function readOutbox(): OutboxEntry[] {
+  return readAll().filter((e) => e.deletedAt === undefined);
+}
+
 function write(entries: OutboxEntry[]) {
   localStorage.setItem(KEY, JSON.stringify(entries));
 }
@@ -47,7 +54,7 @@ export async function addToOutbox(
 ): Promise<boolean> {
   try {
     if (audio) await set(entry.clientId, audio);
-    const rest = readOutbox().filter((e) => e.clientId !== entry.clientId);
+    const rest = readAll().filter((e) => e.clientId !== entry.clientId);
     write([
       ...rest,
       { ...entry, hasAudio: audio !== undefined, createdAt: new Date().toISOString() },
@@ -64,7 +71,7 @@ export async function addToOutbox(
 /** Drop a sent note and its recording. */
 export async function removeFromOutbox(clientId: string): Promise<void> {
   try {
-    write(readOutbox().filter((e) => e.clientId !== clientId));
+    write(readAll().filter((e) => e.clientId !== clientId));
     await del(clientId);
   } catch (err) {
     console.warn('outbox: could not remove', err);
@@ -79,5 +86,46 @@ export async function readOutboxAudio(clientId: string): Promise<Blob | undefine
   } catch (err) {
     console.warn('outbox: could not read audio', err);
     return undefined;
+  }
+}
+
+/** Mark (or unmark, for undo) notes as deleted in one write. False when storage refuses; never throws. */
+export function setOutboxDeleted(clientIds: string[], deleted: boolean): boolean {
+  try {
+    const now = Date.now();
+    write(
+      readAll().map((e) => {
+        if (!clientIds.includes(e.clientId)) return e;
+        const { deletedAt: _prev, ...rest } = e;
+        return deleted ? { ...rest, deletedAt: now } : rest;
+      }),
+    );
+    return true;
+  } catch (err) {
+    console.warn('outbox: could not update deleted notes', err);
+    return false;
+  }
+}
+
+/** Entries deleted this long ago are gone for good (undo lasts 5 s; the margin covers a second tab). */
+export const PURGE_AFTER_MS = 60_000;
+
+/** Really remove entries deleted more than a minute ago, with their recordings. */
+export async function purgeOutbox(): Promise<void> {
+  try {
+    const cutoff = Date.now() - PURGE_AFTER_MS;
+    const all = readAll();
+    const old = all.filter((e) => e.deletedAt !== undefined && e.deletedAt < cutoff);
+    if (old.length === 0) return;
+    write(all.filter((e) => !old.includes(e)));
+    await Promise.all(
+      old.map((e) =>
+        del(e.clientId).catch((err: unknown) =>
+          console.warn('outbox: could not remove recording', err),
+        ),
+      ),
+    );
+  } catch (err) {
+    console.warn('outbox: could not purge', err);
   }
 }

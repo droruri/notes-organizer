@@ -49,10 +49,12 @@ function setup() {
   const onDraft = vi.fn(async () => undefined);
   const goBack = vi.fn();
   const showOffline = vi.fn();
+  const showQueuedDeleted = vi.fn();
   const handle: NotesToastsHandle = {
     showImported: vi.fn(),
     showSavedIn: vi.fn(),
     showOffline,
+    showQueuedDeleted,
     showDeleted: vi.fn(),
     showSnoozed: vi.fn(),
     hideSnoozed: vi.fn(),
@@ -65,7 +67,7 @@ function setup() {
   const hook = renderHook(() => useNoteCapture({ workspace: undefined, onDraft, toasts, goBack }), {
     wrapper,
   });
-  return { ...hook, onDraft, goBack, showOffline };
+  return { ...hook, onDraft, goBack, showOffline, showQueuedDeleted };
 }
 
 beforeEach(() => {
@@ -159,5 +161,37 @@ describe('useNoteCapture', () => {
     expect(warn).toHaveBeenCalledWith('outbox: recording missing; dropping note');
     expect(readOutbox()).toEqual([]);
     expect(onDraft).not.toHaveBeenCalled();
+  });
+
+  it('deletes queued notes with an undo toast, and restores them', async () => {
+    await addToOutbox({ clientId: '00000000-0000-4000-8000-000000000a01', body: 'one' });
+    const { result, showQueuedDeleted } = setup();
+    const ids = ['00000000-0000-4000-8000-000000000a01'];
+    let ok = false;
+    act(() => {
+      ok = result.current.deleteQueued(ids);
+    });
+    expect(ok).toBe(true);
+    expect(result.current.outbox).toEqual([]);
+    expect(showQueuedDeleted).toHaveBeenCalledWith(ids);
+    act(() => result.current.restoreQueued(ids));
+    expect(result.current.outbox).toHaveLength(1);
+  });
+
+  it('keeps the note and shows a notice when storage refuses the delete', async () => {
+    await addToOutbox({ clientId: '00000000-0000-4000-8000-000000000a02', body: 'one' });
+    const { result, showOffline, showQueuedDeleted } = setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    let ok = true;
+    act(() => {
+      ok = result.current.deleteQueued(['00000000-0000-4000-8000-000000000a02']);
+    });
+    expect(ok).toBe(false);
+    expect(showOffline).toHaveBeenCalledWith('deleteFailed');
+    expect(showQueuedDeleted).not.toHaveBeenCalled();
+    expect(result.current.outbox).toHaveLength(1);
   });
 });

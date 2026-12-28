@@ -18,16 +18,29 @@ const entry: OutboxEntry = {
 
 describe('NotesUnavailable', () => {
   it('shows the error while online, without the waiting list', () => {
-    render(<NotesUnavailable online outbox={[entry]} detail={null} onAdd={vi.fn()} />);
+    render(
+      <NotesUnavailable online outbox={[entry]} onDelete={vi.fn()} detail={null} onAdd={vi.fn()} />,
+    );
     expect(screen.getByText('Something went wrong. Try again.')).toBeTruthy();
     expect(screen.queryByText('Buy milk')).toBeNull();
   });
 
   it('shows the offline notice and the waiting list, and still lets the user add a note', () => {
     const onAdd = vi.fn();
-    render(<NotesUnavailable online={false} outbox={[entry]} detail={null} onAdd={onAdd} />);
+    const onDelete = vi.fn(() => true);
+    render(
+      <NotesUnavailable
+        online={false}
+        outbox={[entry]}
+        onDelete={onDelete}
+        detail={null}
+        onAdd={onAdd}
+      />,
+    );
     expect(screen.getByText(/You're offline/)).toBeTruthy();
     expect(screen.getByText('Buy milk')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Buy milk' }));
+    expect(onDelete).toHaveBeenCalledWith([entry.clientId]);
     fireEvent.click(screen.getByRole('button', { name: 'New note' }));
     expect(onAdd).toHaveBeenCalledOnce();
   });
