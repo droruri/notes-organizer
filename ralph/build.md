@@ -43,6 +43,10 @@
      route or shared schema. Note `plan: skipped (small)` in the progress file and go to step 5.
 
 5. **TDD Phase**:
+   - Before writing any code, load the `/full-stack-coding-standards` and `/typescript-conventions`
+     skills and follow them for every file you write. Where one of them conflicts with `CLAUDE.md`,
+     `apps/web/CLAUDE.md` or `apps/api/CLAUDE.md` (file naming, error/response shapes, layout),
+     the repo rule wins.
    - Run the `/mattpocock-skills:tdd` skill: write failing tests covering the missing criteria,
      then write the code until they pass (red → green → refactor).
    - While coding, run the single test file you're working on (not the whole suite) — step 6
