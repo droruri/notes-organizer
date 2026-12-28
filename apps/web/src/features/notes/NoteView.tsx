@@ -1,10 +1,13 @@
-import { noteHeading, type Note, type Taxonomy } from '@notes/shared';
+import { isSnoozed, noteHeading, type Note, type Taxonomy } from '@notes/shared';
+import { useState } from 'react';
 import { loadEditor } from './loadEditor';
 import { useTranslation } from 'react-i18next';
 import { NavBar } from '../../ui/NavBar';
 import { ChecklistView } from './ChecklistView';
 import { NoteCardDetails } from './NoteCardDetails';
+import { Icon } from '../../ui/Icon';
 import { formatDate } from './formatDate';
+import { SnoozeSheet } from './SnoozeSheet';
 import { Notice } from '../../ui/Notice';
 
 /** Read-only page of one note; the Edit button opens the full editor. */
@@ -19,6 +22,8 @@ export function NoteView({
   checklistDisabled = false,
   checklistError = false,
   workspaceName,
+  today,
+  onSnooze,
 }: {
   note: Note;
   taxonomy: Taxonomy;
@@ -30,8 +35,16 @@ export function NoteView({
   checklistDisabled?: boolean;
   checklistError?: boolean;
   workspaceName?: string | undefined;
+  today?: string | undefined;
+  /** Snooze until a day; `null` wakes. Omit to hide the snooze button. */
+  onSnooze?: ((note: Note, day: string | null) => void) | undefined;
 }) {
   const { t, i18n } = useTranslation();
+  const [snoozing, setSnoozing] = useState(false);
+  const canSnooze =
+    onSnooze !== undefined &&
+    today !== undefined &&
+    (isSnoozed(note, today) || (note.status !== 'done' && note.status !== 'draft'));
   const heading = noteHeading(note);
   const rows: [string, string][] = [];
   if (note.dueDate) rows.push([t('notes.dueDate'), formatDate(note.dueDate, i18n.language)]);
@@ -61,6 +74,27 @@ export function NoteView({
       </h2>
       {note.status && note.status !== 'draft' && (
         <span className="pill self-start">{t(`notes.status.${note.status}`)}</span>
+      )}
+      {canSnooze && (
+        <button
+          type="button"
+          onClick={() => setSnoozing(true)}
+          className="btn min-h-11 self-start text-muted lg:min-h-0"
+        >
+          <Icon name="clock" size={16} />
+          {t('snooze.button')}
+        </button>
+      )}
+      {snoozing && onSnooze && today !== undefined && (
+        <SnoozeSheet
+          today={today}
+          snoozedUntil={note.snoozedUntil}
+          onClose={() => setSnoozing(false)}
+          onPick={(day) => {
+            setSnoozing(false);
+            onSnooze(note, day);
+          }}
+        />
       )}
       {rows.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

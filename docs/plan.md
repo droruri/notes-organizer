@@ -343,17 +343,29 @@ and Re-analyze are the safety net.
   `CHECKLIST_LINE` from `@notes/shared`.
 - **Main screen:** header (language toggle, menu: notes, import, categories & tags, users (admin), sign out), search box, filter sheet
   (categories, tags, status, importance, urgency, created and due date ranges, "Links not read";
-  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), list of `NoteCard`s (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
+  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), a Comfortable / Compact density choice next to it (saved on the device in `localStorage` key `listDensity`, so it works offline; a missing or invalid value is Comfortable), list of `NoteCard`s (or `NoteRow`s when Compact) (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
   add-note button (text / record), chat button. Drafts sit at the top with a "draft" badge.
+- **Board view:** `/?view=board` (any other `view` value is the list; `today` is Today) shows the
+  list's filtered, sorted notes by status. A List / Board `Segmented` under the search block
+  switches with `replace`; it is hidden in Today. `BoardList` drops drafts and status-less notes
+  and splits To do / In progress / Done (In progress is omitted when hidden in settings and
+  unused). By container width: narrow is one column with a sticky status switch whose labels carry
+  counts; `@3xl` is the columns side by side. Rows are compact `NoteRow`s; the row's status mark
+  moves a task. `Panes` `wide` makes the list span the area while no note is open.
 - **Today view:** `/?view=today` (Today tab on mobile, sidebar link on desktop) is a mode of the
   main screen: sections Overdue, Due today, In progress, Next 7 days (grouped by date), and a closed row "To do, no date (N)" at the end that lists every non-snoozed `todo` note without a due date, derived on
   the client from the notes already synced. A note shows in the first section it matches; drafts and
   done notes never show (an `in_progress` note with no date stays in In progress). It ignores search, filters, the category strip and the sort control; the
   saved sort orders the Due today, In progress, Upcoming and To do, no date sections, while Overdue is always
-  oldest due first. It follows the workspace scope. Opening a card keeps `?view=today` in the URL, so Back returns to it.
+  oldest due first. It follows the workspace scope. The Today tab and sidebar row show a red count pill (`99+` above 99, none at zero) of overdue + due today notes in the current workspace; it ignores the list's "all workspaces" switch. Opening a card keeps `?view=today` in the URL, so Back returns to it.
 - **NoteCard:** body excerpt, created date, due date (red when overdue), importance, urgency,
   status, category and tag chips (deleted ones greyed), link previews, audio player, a
   "link not read" chip per entry in `unreadLinks`.
+- **NoteRow:** the Compact form of a note, used by every list (flat list, Today, the open Done row)
+  in one divided card: a 44px status mark (ring, ring with a dot, check; same label as the card's
+  status button), a one-line title that opens the note, checklist `done/total`, due date (with a
+  screen-reader "Overdue") and the first category (a dot when narrow, a pill from `@lg`). Snooze is
+  not on the row; the note view has a Snooze button that opens the same sheet.
 - **NoteEditor** — one component with four callers: new draft review, edit, outbox item, import
   row. Body, `TaxonomyPicker` (existing chips, alphabetical (Hebrew-aware), Claude's new names with a "new" badge, inline
   create; below `sm` only suggested + selected categories show inline, the rest via a "more categories" bottom-sheet dialog), due date, importance, urgency, status select (any tracked status), link previews,
@@ -387,11 +399,16 @@ and Re-analyze are the safety net.
 - Back online with a non-empty outbox → `OutboxDialog` lists the items; each opens in the
   NoteEditor; Confirm → `POST /notes` with its `clientId` (idempotent, safe to retry) → the
   returned draft continues in the normal review → the item leaves the outbox.
-- **Slow server:** a new note (text or voice) with no answer after 8 s triggers a 3 s `/health`
-  probe (`withServerWatch` in `lib/api.ts`, used by the create hooks). Probe fails → the request is
-  aborted and rejects with `ApiNetworkError`, so the existing outbox path queues it (same
-  `clientId`, idempotent resend). Probe answers (AI just slow) → keep waiting. Any successful
-  query ends the 30 s offline window early (`reportServerReachable`, `QueryCache.onSuccess`).
+- **Slow server:** a new note (text or voice) waits up to 90 s (`GIVE_UP_MS`) for its answer
+  (`withServerWatch` in `lib/api.ts`, used by the create hooks). Silence before that is normal: the
+  server reads the note's links and asks the AI first (24 s seen), and a Render free instance that is
+  asleep holds requests while it wakes (about 35 s measured, over 60 s seen on a phone). The save is
+  queued (`ApiNetworkError`, so the outbox path takes it: same `clientId`, idempotent resend) only
+  when its own request fails at the network level or the 90 s pass. There is no `/health` probe: one
+  that failed by itself while the server was fine used to cancel healthy saves at 8 s. Any HTTP
+  answer, to a query or a mutation (4xx/5xx included), ends the 30 s offline window early
+  (`reportResult` in `useOnline.ts`, wired to `QueryCache` and `MutationCache`). Saves always try
+  the server first and queue straight away only when `navigator.onLine` is false.
   While `navigator.onLine` but `useOnline()` is false the banner says the server isn't answering.
 - **Self-healing sync:** when `useOnline()` turns true and the tab is focused, active queries in the
   error state are refetched (`useRefetchOnReconnect` in `App.tsx`) — at most every 30 s while the
@@ -441,7 +458,7 @@ and Re-analyze are the safety net.
 Google provider, Render API service (env incl. `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`,
 `JINA_API_KEY` when set,
 `ALLOWED_EMAILS`, `SUPABASE_URL`, `WEB_ORIGIN`), Cloudflare Pages for the web, cron-job.org
-keep-alive (`/health` every 14 min 07:00–23:00; `/health?deep=1` daily) and a reminders job
+keep-alive (`/health` every 14 min 06:00–23:00; `/health?deep=1` daily) and a reminders job
 (`POST /cron/reminders` every 5 min, header `x-cron-secret`; one send per note per slot via
 `reminder_sends`). VAPID keys, `CRON_SECRET` go to Render, `VITE_VAPID_PUBLIC_KEY` to Pages. Idempotent; each step
 skips with a warning when its key is missing.

@@ -42,7 +42,7 @@ add it in the dashboard under Authentication → URL Configuration.
 ## Deploying
 
 Free hosting: Supabase (database + Google sign-in), Render (API), Cloudflare Pages (web),
-cron-job.org (keep-alive pings: `/health` every 14 min 07:00–23:00, `/health?deep=1` daily).
+cron-job.org (keep-alive pings: `/health` every 14 min 06:00–23:00, `/health?deep=1` daily).
 
 ```sh
 pnpm setup:hosted    # wizard: walks through the accounts and keys, fills .env (re-runnable)

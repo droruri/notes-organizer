@@ -5,17 +5,25 @@ export function Panes({
   list,
   detail,
   placeholder,
+  wide = false,
 }: {
   list: ReactNode;
   detail?: ReactNode;
   placeholder?: ReactNode;
+  /** With no detail open, the list spans the whole area (no placeholder). */
+  wide?: boolean;
 }) {
+  const full = wide && !detail;
   return (
-    <div data-panes="" data-detail-open={detail ? '' : undefined}>
+    <div
+      data-panes=""
+      data-detail-open={detail ? '' : undefined}
+      className={full ? 'lg:grid-cols-1!' : undefined}
+    >
       <div data-slot="list">{list}</div>
       {detail ? (
         <div data-slot="detail">{detail}</div>
-      ) : placeholder ? (
+      ) : placeholder && !full ? (
         <div data-slot="detail" className="max-lg:hidden">
           {placeholder}
         </div>

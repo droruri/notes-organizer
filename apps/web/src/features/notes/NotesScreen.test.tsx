@@ -484,6 +484,26 @@ describe('NotesScreen Today view', () => {
     screen.getByRole('list', { name: 'Categories' });
   });
 
+  it('opens the board on view=board, with the List / Board switch', async () => {
+    setup('/?view=board');
+    await screen.findByRole('radio', { name: 'To do (2)' });
+    expect(screen.getByRole('radio', { name: 'Board' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/'));
+    expect(screen.queryByRole('radio', { name: 'To do (2)' })).toBeNull();
+  });
+
+  it('hides the List / Board switch in Today and shows the list for other values', async () => {
+    setup('/?view=today');
+    await screen.findByText('overdue note');
+    expect(screen.queryByRole('radio', { name: 'Board' })).toBeNull();
+    cleanup();
+    setup('/?view=boards');
+    await screen.findByText('plain note');
+    expect(screen.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('radio', { name: /^To do \(/ })).toBeNull();
+  });
+
   it('keeps view=today in the URL when a card is opened', async () => {
     setup('/?view=today');
     fireEvent.click(await screen.findByText('overdue note'));

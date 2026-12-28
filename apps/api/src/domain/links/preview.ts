@@ -160,21 +160,45 @@ function absolute(href: string | null, base: string): string | null {
   }
 }
 
+/**
+ * `html` without its scripts, which nothing here reads and which are most of a heavy page (a
+ * YouTube page shrinks from 1.5 MB to about 20 KB). Splitting keeps it linear on hostile markup.
+ */
+function withoutScripts(html: string): string {
+  return html
+    .split(/<script\b/i)
+    .map((part, i) => {
+      if (i === 0) return part;
+      const close = part.search(/<\/script/i);
+      const end = close === -1 ? -1 : part.indexOf('>', close);
+      return end === -1 ? '' : part.slice(end + 1);
+    })
+    .join('');
+}
+
 // jsdom is loaded on first use: importing it is over half the API's boot time, and a slow boot
 // makes Render's wake from sleep fail (503 hibernate-wake-error) before the server listens.
-export async function parsePage(html: string, pageUrl: string): Promise<Parsed> {
+async function parseDocument(html: string, pageUrl: string) {
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM(html, { url: pageUrl });
-  const doc = dom.window.document;
+  return { JSDOM, doc: new JSDOM(withoutScripts(html), { url: pageUrl }).window.document };
+}
+
+const descriptionOf = (doc: Document) =>
+  metaOf(doc, 'og:description', 'twitter:description', 'description');
+
+// Parsing is synchronous, so on Render's small CPU it stalls every request and the read budget's
+// timer: parse each page once.
+export async function parsePage(html: string, pageUrl: string): Promise<Parsed> {
+  const { JSDOM, doc } = await parseDocument(html, pageUrl);
   const titleTag = decodeEntities(doc.querySelector('title')?.textContent ?? '');
   const title = metaOf(doc, 'og:title', 'twitter:title') ?? (titleTag === '' ? null : titleTag);
-  const description = metaOf(doc, 'og:description', 'twitter:description', 'description');
+  const description = descriptionOf(doc);
   const image = absolute(metaOf(doc, 'og:image', 'twitter:image'), pageUrl);
   const siteName = metaOf(doc, 'og:site_name');
   let paragraphs: string[] = [];
   try {
-    // Readability mutates the document it is given, so it gets its own parse.
-    const article = new Readability(new JSDOM(html, { url: pageUrl }).window.document).parse();
+    // Readability mutates the document it is given, so the fields above are read first.
+    const article = new Readability(doc).parse();
     if (article?.content) {
       const body = new JSDOM(article.content).window.document;
       paragraphs = [...body.querySelectorAll('p, li, blockquote, h1, h2, h3, h4')]
@@ -356,7 +380,9 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
       );
       if (!meta?.title) return failed;
       const page = await fetchPage(url, ctx);
-      const description = page ? (await parsePage(page.text, page.url)).description : null;
+      const description = page
+        ? descriptionOf((await parseDocument(page.text, page.url)).doc)
+        : null;
       return {
         url,
         ok: true,

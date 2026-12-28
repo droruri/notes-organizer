@@ -146,6 +146,27 @@ describe('TaxonomyScreen', () => {
     await waitFor(() => expect(taxonomyApi.taxonomy).toHaveBeenCalledTimes(2));
   });
 
+  it('clears the added name, but keeps a next one typed before the list refetch ends', async () => {
+    const { taxonomyApi } = setup();
+    await screen.findByText('עבודה');
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'קטגוריה חדשה' });
+    const add = screen.getByRole<HTMLButtonElement>('button', { name: 'הוספת קטגוריה' });
+    let finishRefetch = () => {};
+    taxonomyApi.taxonomy.mockImplementationOnce(
+      () => new Promise((resolve) => (finishRefetch = () => resolve(taxonomy()))),
+    );
+    type('קטגוריה חדשה', 'כספים');
+    fireEvent.click(add);
+    await waitFor(() => expect(taxonomyApi.taxonomy).toHaveBeenCalledTimes(2));
+    type('קטגוריה חדשה', 'בריאות');
+    finishRefetch();
+    await waitFor(() => expect(add.disabled).toBe(false));
+    expect(input.value).toBe('בריאות');
+
+    fireEvent.click(add);
+    await waitFor(() => expect(input.value).toBe(''));
+  });
+
   it('adds a tag to a category', async () => {
     const { taxonomyApi } = setup();
     fireEvent.click(await screen.findByRole('button', { name: 'הוספת תגית לעבודה' }));

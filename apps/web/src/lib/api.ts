@@ -220,42 +220,32 @@ async function chat(
   }
 }
 
-/** No answer to a save after this long, and the server is suspected asleep. */
-export const SLOW_SAVE_MS = 8000;
-/** How long the `/health` probe gets before the server counts as not answering. */
-export const PROBE_MS = 3000;
+/**
+ * Hard cap on a save. Until then silence is normal: the server reads the note's links and asks the
+ * AI before it answers (24 s seen), and a Render free instance that is asleep holds requests while
+ * it wakes (about 35 s measured, over 60 s seen on a phone).
+ */
+export const GIVE_UP_MS = 90_000;
 
 /**
- * Runs a save, and if it has no answer after SLOW_SAVE_MS probes `/health`. A server that
- * doesn't answer the probe either is asleep: the save is aborted and rejects with
- * `ApiNetworkError`, so the caller queues it. A slow AI answer (health OK) keeps waiting.
+ * Runs a save and gives up (aborts and rejects with `ApiNetworkError`, so the caller queues it)
+ * only after GIVE_UP_MS. The save's own request is the only evidence used: it rejects by itself
+ * when the network is gone. Don't add a second request as a probe: one that fails on its own (an
+ * extension blocking `/health`, a network hiccup) used to cancel saves the server was completing.
  */
 export function withServerWatch<T>(send: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  let gaveUp = false;
-  let settled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const watchdog = new Promise<never>((_, reject) => {
+  const cap = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      api.health(AbortSignal.timeout(PROBE_MS)).catch(() => {
-        if (settled) return;
-        gaveUp = true;
-        console.warn('create note: server not answering; queued');
-        controller.abort();
-        reject(new ApiNetworkError('server not answering'));
-      });
-    }, SLOW_SAVE_MS);
+      console.warn(`create note: no answer after ${GIVE_UP_MS / 1000} s; queued`);
+      const err = new ApiNetworkError('server not answering');
+      reject(err);
+      controller.abort(err);
+    }, GIVE_UP_MS);
   });
-  return Promise.race([
-    send(controller.signal).catch((err: unknown) => {
-      if (gaveUp) throw new ApiNetworkError('server not answering');
-      throw err;
-    }),
-    watchdog,
-  ]).finally(() => {
-    settled = true;
-    clearTimeout(timer);
-  });
+  // A race, because a hanging token refresh happens before the request and ignores the signal.
+  return Promise.race([send(controller.signal), cap]).finally(() => clearTimeout(timer));
 }
 
 export const api = {
@@ -271,7 +261,7 @@ export const api = {
     const query = since ? `?${new URLSearchParams({ since })}` : '';
     return request('GET', `/notes/changes${query}`, NoteChanges);
   },
-  health: (signal?: AbortSignal) => request('GET', '/health', HealthResponse, undefined, signal),
+  health: () => request('GET', '/health', HealthResponse),
   settings: () => request('GET', '/settings', Settings),
   subscribePush: (sub: PushSubscriptionBody) =>
     request('POST', '/push/subscriptions', NoContent, sub),

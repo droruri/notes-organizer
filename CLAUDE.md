@@ -23,6 +23,11 @@ in the root `vite.config.ts`:
   api. Consumed as TS source (no build step).
 - `supabase/` — local stack config and `migrations/` (plain SQL, applied by the Supabase CLI).
 
+The frontend rules are imported here so every session has them from the first turn, also when
+it only plans or lists ideas for `apps/web`:
+
+@apps/web/CLAUDE.md
+
 ## Commands
 
 ```sh

@@ -119,7 +119,10 @@ export function TaxonomyScreen({
         className="card flex flex-wrap items-center gap-3 p-3"
         onSubmit={(e) => {
           e.preventDefault();
-          write(createCategory, newCategory, () => setNewCategory(''));
+          // The save settles only after the list refetch: keep a next name typed meanwhile.
+          write(createCategory, newCategory, () =>
+            setNewCategory((current) => (current === newCategory ? '' : current)),
+          );
         }}
       >
         <input

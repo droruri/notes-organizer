@@ -5,20 +5,17 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 const savePosts = (route: Route) => route.request().method() === 'POST';
 
-test('a save to a sleeping server is queued, then sent once when it answers', async ({ page }) => {
+test('a save whose request finds no network is queued, then sent once when it answers', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   const body = unique('slow save e2e');
   await signIn(page);
 
-  // The server hangs: neither the save nor the health probe is answered.
-  const held: Route[] = [];
-  const hold = (route: Route) => {
-    if (route.request().method() === 'POST' || route.request().url().endsWith('/health')) {
-      held.push(route);
-    } else void route.fallback();
-  };
-  await page.route('**/notes', (r) => (savePosts(r) ? hold(r) : r.fallback()));
-  await page.route('**/health', hold);
+  // The save itself gets no HTTP answer: that is the only evidence that queues a note.
+  await page.route('**/notes', (r) =>
+    savePosts(r) ? r.abort('internetdisconnected') : r.fallback(),
+  );
 
   await page.getByRole('button', { name: 'פתק חדש' }).first().click();
   await page.getByRole('textbox', { name: 'טקסט' }).fill(body);
@@ -29,10 +26,8 @@ test('a save to a sleeping server is queued, then sent once when it answers', as
   );
   expect(outbox).toBe(1);
 
-  // Release the routes: the outbox dialog offers the note; sending creates exactly one draft.
+  // Release the route: the outbox dialog offers the note; sending creates exactly one draft.
   await page.unroute('**/notes');
-  await page.unroute('**/health');
-  await Promise.all(held.map((r) => r.abort().catch(() => undefined)));
   let creates = 0;
   await page.route('**/notes', (r) => {
     if (savePosts(r)) creates += 1;
@@ -46,15 +41,24 @@ test('a save to a sleeping server is queued, then sent once when it answers', as
   expect(creates).toBe(1);
 });
 
-test('an AI that is only slow is not queued while health answers', async ({ page }) => {
+test('a save that is only slow is not queued, even when /health is blocked', async ({ page }) => {
   test.setTimeout(90_000);
   const body = unique('slow ai e2e');
   await signIn(page);
+  await page.route('**/health', (r) => r.abort('blockedbyclient'));
   await page.route('**/notes', async (r) => {
     if (!savePosts(r)) return r.fallback();
     await new Promise((res) => setTimeout(res, 12_000));
     return r.fallback();
   });
   await composeNote(page, body);
+  // The draft review replaces the compose form once the late answer lands.
+  await expect(page.getByRole('button', { name: 'שמירה', exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText('נשמר במכשיר')).toBeHidden();
+  const outbox = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('notes-outbox-v1') ?? '[]').length,
+  );
+  expect(outbox).toBe(0);
 });

@@ -5,14 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 const token = vi.hoisted(() => ({ next: async (): Promise<string | null> => null }));
 vi.mock('./supabase', () => ({ accessToken: () => token.next() }));
 
-import {
-  api,
-  ApiNetworkError,
-  ApiRequestError,
-  PROBE_MS,
-  SLOW_SAVE_MS,
-  withServerWatch,
-} from './api';
+import { api, ApiNetworkError, ApiRequestError, GIVE_UP_MS, withServerWatch } from './api';
 
 beforeEach(() => {
   token.next = async () => null;
@@ -60,49 +53,33 @@ describe('withServerWatch', () => {
     return { send, resolve: (v: T) => resolve(v), signal: () => signal };
   }
 
-  it('resolves an early answer without probing', async () => {
-    const health = vi.spyOn(api, 'health');
-    const p = withServerWatch(async () => 'ok');
-    await expect(p).resolves.toBe('ok');
-    await vi.advanceTimersByTimeAsync(SLOW_SAVE_MS * 2);
-    expect(health).not.toHaveBeenCalled();
-  });
-
-  it('keeps waiting when health answers', async () => {
-    const health = vi.spyOn(api, 'health').mockResolvedValue({ ok: true });
+  it('keeps a slow save alive when /health is unreachable, and never probes it', async () => {
+    const health = vi.spyOn(api, 'health').mockRejectedValue(new ApiNetworkError('blocked'));
     const s = pending<string>();
     const p = withServerWatch(s.send);
-    await vi.advanceTimersByTimeAsync(SLOW_SAVE_MS + 1);
-    expect(health).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(20_000);
+    // The server reads a link and asks the AI: 24 s seen in production.
+    await vi.advanceTimersByTimeAsync(24_000);
     expect(s.signal()?.aborted).toBe(false);
+    expect(health).not.toHaveBeenCalled();
     s.resolve('late');
     await expect(p).resolves.toBe('late');
   });
 
-  it('aborts and rejects with ApiNetworkError when health fails', async () => {
-    vi.spyOn(api, 'health').mockRejectedValue(new ApiNetworkError('down'));
+  it('gives up with ApiNetworkError only at GIVE_UP_MS', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const s = pending<string>();
-    const p = withServerWatch(s.send);
-    const assertion = expect(p).rejects.toBeInstanceOf(ApiNetworkError);
-    await vi.advanceTimersByTimeAsync(SLOW_SAVE_MS + 1);
+    const assertion = expect(withServerWatch(s.send)).rejects.toBeInstanceOf(ApiNetworkError);
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS - 1);
+    expect(s.signal()?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     await assertion;
     expect(s.signal()?.aborted).toBe(true);
+    expect(warn).toHaveBeenCalledWith('create note: no answer after 90 s; queued');
   });
 
-  it('gives health PROBE_MS, then aborts when it hangs', async () => {
-    vi.spyOn(api, 'health').mockImplementation(
-      (signal) =>
-        new Promise((_, rej) =>
-          signal?.addEventListener('abort', () => rej(new DOMException('t', 'TimeoutError'))),
-        ),
-    );
-    const s = pending<string>();
-    const p = withServerWatch(s.send);
-    const assertion = expect(p).rejects.toBeInstanceOf(ApiNetworkError);
-    await vi.advanceTimersByTimeAsync(SLOW_SAVE_MS + PROBE_MS + 1);
-    await assertion;
-    expect(s.signal()?.aborted).toBe(true);
+  it("passes the save's own network failure through at once", async () => {
+    const err = new ApiNetworkError('offline');
+    await expect(withServerWatch(() => Promise.reject(err))).rejects.toBe(err);
   });
 
   it('passes a real ApiRequestError through unchanged', async () => {

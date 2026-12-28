@@ -1,44 +1,13 @@
-import {
-  EMPTY_FILTER,
-  Importance,
-  NoteStatus,
-  Urgency,
-  type Note,
-  type NoteFilter,
-  type SavedFilter,
-  type Taxonomy,
-} from '@notes/shared';
+import type { Note, NoteFilter, SavedFilter, Taxonomy } from '@notes/shared';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateRangeField } from '../../ui/DateRangeField';
-import { FieldGroup } from '../../ui/FieldGroup';
 import { Icon } from '../../ui/Icon';
-import { Sheet } from '../../ui/Sheet';
-import { useOnline } from '../offline/useOnline';
 import { ActiveFilters } from './ActiveFilters';
 import { Chip } from './Chip';
 import type { RankedCategory } from './categoryRank';
+import { FilterSheet } from './FilterSheet';
+import { activeCount } from './filterState';
 import { SearchBox } from './SearchBox';
-
-const toggle = <T,>(list: T[], x: T): T[] =>
-  list.includes(x) ? list.filter((y) => y !== x) : [...list, x];
-
-/** How many filter fields (besides the search text) are set. */
-const activeCount = (filter: NoteFilter) =>
-  Object.entries(filter).filter(
-    ([key, value]) => key !== 'text' && (Array.isArray(value) ? value.length > 0 : Boolean(value)),
-  ).length;
-
-/** Whether a filter equals the saved default, ignoring the search text. */
-const comparable = (f: NoteFilter) =>
-  JSON.stringify(
-    Object.entries(f)
-      .filter(([key]) => key !== 'text')
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value]),
-  );
-const matchesDefault = (filter: NoteFilter, saved: SavedFilter | null) =>
-  comparable({ ...EMPTY_FILTER, ...filter }) === comparable({ ...EMPTY_FILTER, ...saved });
 
 /** Search box plus a Filters button that opens one sheet with the filters and the sort. Deleted taxonomy is greyed but still filters. */
 export function NoteFilters({
@@ -94,10 +63,6 @@ export function NoteFilters({
     setLocalOpen(next);
     onSheetOpenChange?.(next);
   };
-  const online = useOnline();
-  const isDefault = savedDefault !== null && matchesDefault(filter, savedDefault);
-  const set = (patch: Partial<NoteFilter>) => onChange({ ...filter, ...patch });
-  const tags = taxonomy.categories.flatMap((c) => c.tags);
   const active = activeCount(filter);
 
   return (
@@ -147,122 +112,17 @@ export function NoteFilters({
         />
       </div>
       {open && (
-        <Sheet title={t('filters.sheetTitle')} onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-4 p-4">
-            {sort}
-            {taxonomyReady && (
-              <>
-                <FieldGroup legend={t('notes.picker.categories')}>
-                  {taxonomy.categories.map((c) => (
-                    <Chip
-                      key={c.id}
-                      label={c.name}
-                      color={c.color}
-                      deleted={c.deleted}
-                      selected={filter.categoryIds.includes(c.id)}
-                      onClick={() => set({ categoryIds: toggle(filter.categoryIds, c.id) })}
-                    />
-                  ))}
-                </FieldGroup>
-                <FieldGroup legend={t('filters.tags')}>
-                  {tags.map((tag) => (
-                    <Chip
-                      key={tag.id}
-                      label={tag.name}
-                      tag
-                      deleted={tag.deleted}
-                      selected={filter.tagIds.includes(tag.id)}
-                      onClick={() => set({ tagIds: toggle(filter.tagIds, tag.id) })}
-                    />
-                  ))}
-                </FieldGroup>
-              </>
-            )}
-            <FieldGroup legend={t('filters.status')}>
-              {NoteStatus.options.map((s) => (
-                <Chip
-                  key={s}
-                  label={t(`notes.status.${s}`)}
-                  selected={filter.statuses.includes(s)}
-                  onClick={() => set({ statuses: toggle(filter.statuses, s) })}
-                />
-              ))}
-            </FieldGroup>
-            <FieldGroup legend={t('notes.importance')}>
-              {Importance.options.map((i) => (
-                <Chip
-                  key={i}
-                  label={t(`notes.importanceValues.${i}`)}
-                  selected={filter.importances.includes(i)}
-                  onClick={() => set({ importances: toggle(filter.importances, i) })}
-                />
-              ))}
-            </FieldGroup>
-            <FieldGroup legend={t('notes.urgency')}>
-              {Urgency.options.map((u) => (
-                <Chip
-                  key={u}
-                  label={t(`notes.urgencyValues.${u}`)}
-                  selected={filter.urgencies.includes(u)}
-                  onClick={() => set({ urgencies: toggle(filter.urgencies, u) })}
-                />
-              ))}
-            </FieldGroup>
-            <FieldGroup legend={t('links.filter')}>
-              <Chip
-                label={t('links.filter')}
-                selected={filter.unreadLinksOnly}
-                onClick={() => set({ unreadLinksOnly: !filter.unreadLinksOnly })}
-              />
-            </FieldGroup>
-            <FieldGroup legend={t('snooze.filter')}>
-              <Chip
-                label={t('snooze.filter')}
-                selected={filter.snoozedOnly}
-                onClick={() => set({ snoozedOnly: !filter.snoozedOnly })}
-              />
-            </FieldGroup>
-            <DateRangeField
-              label={t('notes.created')}
-              from={filter.createdFrom}
-              to={filter.createdTo}
-              onFromChange={(v) => set({ createdFrom: v })}
-              onToChange={(v) => set({ createdTo: v })}
-            />
-            <DateRangeField
-              label={t('notes.dueDate')}
-              from={filter.dueFrom}
-              to={filter.dueTo}
-              onFromChange={(v) => set({ dueFrom: v })}
-              onToChange={(v) => set({ dueTo: v })}
-            />
-            <button
-              type="button"
-              onClick={() => onChange(EMPTY_FILTER)}
-              disabled={active === 0 && filter.text === ''}
-              className="btn btn-ghost btn-sm self-start text-muted"
-            >
-              {t('filters.clear')}
-            </button>
-            {onSaveDefault && !allWorkspaces && (
-              <button
-                type="button"
-                onClick={onSaveDefault}
-                disabled={isDefault || !online}
-                className="btn btn-ghost btn-sm self-start text-muted"
-              >
-                {isDefault ? t('filters.isDefault') : t('filters.saveDefault')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="btn btn-primary min-h-11"
-            >
-              {t('filters.done')}
-            </button>
-          </div>
-        </Sheet>
+        <FilterSheet
+          filter={filter}
+          onChange={onChange}
+          taxonomy={taxonomy}
+          taxonomyReady={taxonomyReady}
+          sort={sort}
+          allWorkspaces={allWorkspaces}
+          onSaveDefault={onSaveDefault}
+          savedDefault={savedDefault}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   );

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import type { Note } from '@notes/shared';
+import { EMPTY_SUGGESTION, type Note, type NoteCreated } from '@notes/shared';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { reportNetworkFailure, reportServerReachable } from '../features/offline/useOnline';
 import { api } from '../lib/api';
 import {
   notesKeys,
@@ -96,5 +97,37 @@ describe('create hooks', () => {
     act(() => result.current.mutate({ audio: new Blob(['a']), meta }));
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(spy.mock.calls[0]?.[2]).toBeInstanceOf(AbortSignal);
+  });
+
+  describe('create hooks and the server failure window', () => {
+    afterEach(() => {
+      reportServerReachable();
+      vi.useRealTimers();
+    });
+
+    it('useCreateNote waits for a waking server even right after a failure', async () => {
+      vi.useFakeTimers();
+      // Something else got no answer just before the save (the offline window is on).
+      reportNetworkFailure();
+      // The server wakes and answers the save after 35 s (measured on the hosted API).
+      const created: NoteCreated = { note: note('n1'), suggestion: EMPTY_SUGGESTION };
+      vi.spyOn(api, 'createNote').mockImplementation(
+        (_input, signal) =>
+          new Promise((res, rej) => {
+            const t = setTimeout(() => res(created), 35_000);
+            signal?.addEventListener('abort', () => {
+              clearTimeout(t);
+              rej(new DOMException('a', 'AbortError'));
+            });
+          }),
+      );
+      const { wrapper } = setup();
+      const { result } = renderHook(() => useCreateNote(), { wrapper });
+      act(() => result.current.mutate({ body: 'x', ...meta }));
+      await act(() => vi.advanceTimersByTimeAsync(11_001)); // the old deadline: still waiting
+      expect(result.current.isError).toBe(false);
+      await act(() => vi.advanceTimersByTimeAsync(25_000));
+      expect(result.current.isSuccess).toBe(true);
+    });
   });
 });
