@@ -25,7 +25,7 @@ export function OutboxList({
   const remove = (ids: string[]) => {
     if (onDelete(ids)) listRef.current?.focus();
   };
-  const label = (e: OutboxEntry) => (e.hasAudio || !e.body ? t('offline.voiceNote') : e.body);
+  const label = (e: OutboxEntry) => e.body || t('offline.voiceNote');
 
   return (
     <>
