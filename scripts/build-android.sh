@@ -63,11 +63,8 @@ mkdir -p android
 mv twa-manifest.json.tmp android/twa-manifest.json
 cd android
 export BUBBLEWRAP_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD BUBBLEWRAP_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}
-# First run generates the Android project from the manifest; later runs only update it.
-if [ -f build.gradle ]; then
-  npx --yes @bubblewrap/cli update --manifest=twa-manifest.json --skipVersionUpgrade || exit 1
-else
-  npx --yes @bubblewrap/cli init --manifest="$(jq -r .webManifestUrl twa-manifest.json)" || exit 1
-fi
+# `update` generates the Android project from twa-manifest.json, on the first run too. Not `init`:
+# it prompts, and replaces twa-manifest.json with one derived from the web manifest.
+npx --yes @bubblewrap/cli update --manifest=twa-manifest.json --skipVersionUpgrade || exit 1
 npx --yes @bubblewrap/cli build --manifest=twa-manifest.json || exit 1
 echo "built: $(pwd)/app-release-bundle.aab and app-release-signed.apk"
