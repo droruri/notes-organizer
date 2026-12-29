@@ -478,6 +478,10 @@
     "deleteFailed": "לא הצלחנו למחוק מהמכשיר.",
     "dismiss": "סגור"
   },
+  "sidebar": {
+    "recent": "אחרונים",
+    "more": "עוד"
+  },
   "workspaces": {
     "menu": "מרחבי עבודה",
     "title": "מרחבי עבודה",

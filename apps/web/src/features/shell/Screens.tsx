@@ -51,11 +51,14 @@ export function Screens() {
   // Same rule as the Today view; ignores the notes list's "all workspaces" switch.
   // `today` is a dep so the next render after midnight recomputes the count without a refetch.
   const today = localToday();
-  const dueCount = useMemo(() => {
+  const scoped = useMemo(() => {
     const all = notes ?? [];
-    const scoped = workspaceId ? all.filter((n) => n.workspaceId === workspaceId) : all;
-    return dueNowCount(todayGroups(scoped, today, DEFAULT_NOTE_SORT));
-  }, [notes, workspaceId, today]);
+    return workspaceId ? all.filter((n) => n.workspaceId === workspaceId) : all;
+  }, [notes, workspaceId]);
+  const dueCount = useMemo(
+    () => dueNowCount(todayGroups(scoped, today, DEFAULT_NOTE_SORT)),
+    [scoped, today],
+  );
   // A pick made inside an open sheet replaces the sheet's history entry, so Back from the
   // new screen returns to the page under the sheet (see useBackClose).
   const pick = (id: NavId) => {
@@ -81,6 +84,9 @@ export function Screens() {
         currentId={workspace?.id}
         onSwitch={switchTo}
         onManage={() => setPicking(true)}
+        // Nothing until the workspace is known, so other workspaces' notes never flash here.
+        notes={workspaceId ? scoped : []}
+        today={today}
         onPick={pick}
         onSignOut={() => void signOut()}
         isAdmin={isAdmin}

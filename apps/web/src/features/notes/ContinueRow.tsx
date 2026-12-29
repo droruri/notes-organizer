@@ -29,17 +29,16 @@ export function ContinueRow({
   );
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby={titleId} className="@container flex flex-col gap-2">
+    <section aria-labelledby={titleId} className="flex flex-col gap-2 lg:hidden">
       <h3 id={titleId} className="text-sm font-semibold text-muted">
         {t('notes.continue.title')}
       </h3>
-      {/* Desktop columns follow the list pane width, not the viewport: the pane can be narrow. */}
-      <ul className="grid grid-cols-1 gap-2 lg:@md:grid-cols-2 lg:@3xl:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-2">
         {items.map((note, i) => {
           const color = note.categoryIds.map((id) => colors.get(id)).find((c) => c !== undefined);
           const label = note.title?.trim() || note.body.trim().split('\n')[0] || '';
           return (
-            <li key={note.id} className={!expanded && i >= MOBILE_ROWS ? 'max-lg:hidden' : ''}>
+            <li key={note.id} className={!expanded && i >= MOBILE_ROWS ? 'hidden' : ''}>
               <button
                 type="button"
                 onClick={() => onOpen(note)}
@@ -70,7 +69,7 @@ export function ContinueRow({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((e) => !e)}
-          className="btn min-h-11 self-start lg:hidden"
+          className="btn min-h-11 self-start"
         >
           {t(expanded ? 'notes.continue.less' : 'notes.continue.more')}
         </button>

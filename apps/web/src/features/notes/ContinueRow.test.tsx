@@ -67,6 +67,12 @@ describe('ContinueRow', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it('is a phone-only row', () => {
+    recordOpen(note(1).id, 1);
+    render(<ContinueRow {...props} notes={[note(1)]} />);
+    expect(screen.getByRole('region').classList.contains('lg:hidden')).toBe(true);
+  });
+
   it('renders nothing when empty', () => {
     const { container } = render(<ContinueRow {...props} notes={[note(1)]} />);
     expect(container.firstChild).toBeNull();

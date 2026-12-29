@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Note } from '@notes/shared';
 import { api } from '../../lib/api';
 import { AuthContext } from '../auth/authContext';
+import { recordOpen } from '../notes/recent';
 
 vi.mock('../../lib/noteStore', () => ({ syncNotes: vi.fn(async () => []) }));
 vi.mock('../notes/NotesScreen', () => ({ NotesScreen: () => <p>notes list</p> }));
@@ -95,5 +96,22 @@ describe('Screens Today badge', () => {
     expect(
       (await screen.findAllByRole('button', { name: i18n.t('today.badge', { count: 2 }) })).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('lists only the current workspace among the recent notes', async () => {
+    vi.spyOn(api, 'workspaces').mockResolvedValue([
+      { id: 'a', name: 'A', isDefault: true, defaultFilter: null },
+      { id: 'b', name: 'B', isDefault: false, defaultFilter: null },
+    ]);
+    vi.mocked(syncNotes).mockResolvedValue([
+      note('1', 'a', { title: 'mine' }),
+      note('2', 'b', { title: 'theirs' }),
+    ]);
+    recordOpen('1', 1);
+    recordOpen('2', 2);
+    renderAt('/', false);
+    expect(await screen.findByRole('button', { name: 'mine' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'theirs' })).toBeNull();
+    localStorage.clear();
   });
 });
