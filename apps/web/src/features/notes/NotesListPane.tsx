@@ -6,7 +6,7 @@ import {
   type Taxonomy,
   type Workspace,
 } from '@notes/shared';
-import { useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditWorkspace, useSaveSettings } from '../../api';
 import { apiLocale, localToday } from '../../lib/i18n';
@@ -23,6 +23,7 @@ import { NotesDialogs } from './NotesDialogs';
 import { NotesFilterBar } from './NotesFilterBar';
 import { PendingOutbox } from './PendingOutbox';
 import { SearchStatus } from './SearchStatus';
+import { useFiltersOpen } from './useFiltersOpen';
 import { useQuickActions } from './useQuickActions';
 import { ViewRow } from './ViewRow';
 import { todayCount } from './todayGroups';
@@ -86,7 +87,7 @@ export function NotesListPane({
   const [titleSentinel, titleCollapsed] = useScrolledPast<HTMLDivElement>();
   const editWorkspace = useEditWorkspace();
   const saveSort = useSaveSettings();
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useFiltersOpen();
   const todayMode = view === 'today';
   const { filter, setFilter, groups, visible, inWorkspace, ranked } = list;
   const today = localToday();

@@ -1,5 +1,5 @@
 import type { Note, NoteFilter, SavedFilter, Taxonomy } from '@notes/shared';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { ActiveFilters } from './ActiveFilters';
@@ -64,6 +64,7 @@ export function NoteFilters({
     onSheetOpenChange?.(next);
   };
   const active = activeCount(filter);
+  const button = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="flex flex-col gap-3">
@@ -86,6 +87,7 @@ export function NoteFilters({
           />
         )}
         <button
+          ref={button}
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
@@ -121,7 +123,10 @@ export function NoteFilters({
           allWorkspaces={allWorkspaces}
           onSaveDefault={onSaveDefault}
           savedDefault={savedDefault}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            button.current?.focus({ preventScroll: true });
+          }}
         />
       )}
     </div>

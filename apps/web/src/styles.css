@@ -104,6 +104,10 @@
 }
 
 @theme inline {
+  /* Desktop side panel: its width, the list room it takes, and where a covered-pane panel starts (sidebar + list column). */
+  --spacing-side-panel: 22rem;
+  --spacing-side-room: 23rem;
+  --spacing-side-offset: 42rem;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
