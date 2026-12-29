@@ -1,6 +1,7 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createGroq } from '@ai-sdk/groq';
 import {
+  APICallError,
   experimental_transcribe as transcribe,
   generateObject,
   isStepCount,
@@ -36,12 +37,13 @@ export type Ai = {
   transcribe(args: { audio: Uint8Array; mime: string }): Promise<{ text: string }>;
 };
 
+const since = (started: number) => Math.round(performance.now() - started);
+
 /**
  * Logs every call on `ai` to the request's logger. Never logs prompts, messages, transcripts or
  * note text (the provider's error text on a failed `extract` is the one deliberate exception).
  */
 export function withLogging(ai: Ai): Ai {
-  const since = (started: number) => Math.round(performance.now() - started);
   return {
     async extract(args) {
       const logger = log();
@@ -82,10 +84,16 @@ export function withLogging(ai: Ai): Ai {
       logger.debug({ mime: args.mime, bytes: args.audio.byteLength }, 'transcription start');
       try {
         const result = await ai.transcribe(args);
-        logger.info({ ms: since(started), chars: result.text.length }, 'transcription end');
+        logger.info(
+          { step: 'transcription', ms: since(started), chars: result.text.length },
+          'transcription end',
+        );
         return result;
       } catch (err) {
-        logger.warn({ err: errorSummary(err), ms: since(started) }, 'transcription failed');
+        logger.warn(
+          { step: 'transcription', err: errorSummary(err), ms: since(started) },
+          'transcription failed',
+        );
         throw err;
       }
     },
@@ -134,14 +142,52 @@ export function createAi(env: AiEnv): Ai {
 /** How long the primary model may take to answer (or open its stream) before the fallback runs. */
 const PRIMARY_TIMEOUT_MS = 20_000;
 
+type Attempt = { role: 'primary' | 'fallback'; model: string };
+
+/**
+ * Runs one model call, logging `model failed` when it throws (rethrown) and, when `answered` is given,
+ * `model answered` with its fields. Names and numbers only: a provider's message can echo the prompt.
+ */
+async function attempt<T>(
+  who: Attempt,
+  call: () => PromiseLike<T>,
+  answered?: (result: T) => Record<string, unknown>,
+  timedOut: () => boolean = () => false,
+): Promise<T> {
+  const started = performance.now();
+  const fields = () => ({ step: 'model-attempt', ...who, ms: since(started) });
+  try {
+    const result = await call();
+    if (answered) log().info({ ...fields(), ...answered(result) }, 'model answered');
+    return result;
+  } catch (err) {
+    const status = APICallError.isInstance(err) ? err.statusCode : undefined;
+    log().warn(
+      { ...fields(), timedOut: timedOut(), status, err: errorSummary(err) },
+      'model failed',
+    );
+    throw err;
+  }
+}
+
+type GenerateResult = Awaited<ReturnType<ReturnType<typeof wrapLanguageModel>['doGenerate']>>;
+
+/** The token counts of a generate result, for `model answered`. */
+function tokens({ usage }: GenerateResult) {
+  return {
+    inputTokens: usage.inputTokens.total,
+    outputTokens: usage.outputTokens.total,
+    reasoningTokens: usage.outputTokens.reasoning,
+  };
+}
+
 /**
  * `primary`, but when it throws or is slower than the timeout the same call (generate, or opening a stream) runs once on
- * `fallback` and one warning is logged. A failure after a stream has started is not retried.
+ * `fallback`. Each attempt is logged. A failure after a stream has started is not retried.
  */
 export function withFallback(
   primary: Exclude<LanguageModel, string>,
   fallback: Exclude<LanguageModel, string>,
-  warn: (message: string) => void = console.warn,
   timeoutMs: number = PRIMARY_TIMEOUT_MS,
 ): LanguageModel {
   /**
@@ -151,6 +197,7 @@ export function withFallback(
   const within = <T>(
     call: (abortSignal: AbortSignal) => PromiseLike<T>,
     parent: AbortSignal | undefined,
+    onTimeout: () => void,
   ): Promise<T> => {
     const controller = new AbortController();
     const abortSignal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
@@ -158,6 +205,7 @@ export function withFallback(
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         const err = new Error(`timed out after ${timeoutMs} ms`);
+        onTimeout();
         controller.abort(err);
         reject(err);
       }, timeoutMs);
@@ -167,10 +215,6 @@ export function withFallback(
       clearTimeout(timer),
     );
   };
-  const note = (err: unknown) =>
-    warn(
-      `ai: primary model failed, using fallback: ${err instanceof Error ? err.message : String(err)}`,
-    );
   // Wrapping with no middleware upgrades a V2/V3 provider model to the V4 call shape.
   const primaryV4 = wrapLanguageModel({ model: primary, middleware: {} });
   const fallbackV4 = wrapLanguageModel({ model: fallback, middleware: {} });
@@ -179,25 +223,45 @@ export function withFallback(
     middleware: {
       specificationVersion: 'v4',
       wrapGenerate: async ({ params }) => {
+        let timedOut = false;
         try {
-          return await within(
-            (abortSignal) => primaryV4.doGenerate({ ...params, abortSignal }),
-            params.abortSignal,
+          return await attempt(
+            { role: 'primary', model: primaryV4.modelId },
+            () =>
+              within(
+                (abortSignal) => primaryV4.doGenerate({ ...params, abortSignal }),
+                params.abortSignal,
+                () => (timedOut = true),
+              ),
+            tokens,
+            () => timedOut,
           );
-        } catch (err) {
-          note(err);
-          return fallbackV4.doGenerate(params);
+        } catch {
+          return attempt(
+            { role: 'fallback', model: fallbackV4.modelId },
+            () => fallbackV4.doGenerate(params),
+            tokens,
+          );
         }
       },
       wrapStream: async ({ params }) => {
+        let timedOut = false;
         try {
-          return await within(
-            (abortSignal) => primaryV4.doStream({ ...params, abortSignal }),
-            params.abortSignal,
+          return await attempt(
+            { role: 'primary', model: primaryV4.modelId },
+            () =>
+              within(
+                (abortSignal) => primaryV4.doStream({ ...params, abortSignal }),
+                params.abortSignal,
+                () => (timedOut = true),
+              ),
+            undefined,
+            () => timedOut,
           );
-        } catch (err) {
-          note(err);
-          return fallbackV4.doStream(params);
+        } catch {
+          return attempt({ role: 'fallback', model: fallbackV4.modelId }, () =>
+            fallbackV4.doStream(params),
+          );
         }
       },
     },

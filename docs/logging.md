@@ -10,6 +10,9 @@ copied from the merged code.
 - `userId` on every later line of an authenticated request (`addLogFields(req, { userId })` in
   `auth.ts`); a bad token logs `access token rejected` (`warn`).
 - `request rejected` (`info`, `{ status, error }`) for every 4xx/5xx JSON body with an `error`.
+- The model fallback `withFallback` (`ai/provider.ts`): `model answered` (`info`, generate calls:
+  `role` `primary` / `fallback`, `model`, `ms`, token counts) and `model failed` (`warn`, generate
+  and stream: `role`, `model`, `ms`, `timedOut`, `status`, `err`).
 - The AI decorator `withLogging` (`ai/provider.ts`): `ai extract start/end/failed`,
   `chat finished`, `chat stream failed`, `transcription start/end/failed`.
 - The link reader decorator `withLinkLogging` (`domain/links/preview.ts`): `link preview
@@ -29,9 +32,9 @@ For every domain entry function a route calls:
 return timed('createDraft', {}, async () => {
   const draft = await createDraftUntimed(db, ai, links, userId, input, audio);
   if (draft.created) {
-    log().info({ noteId: draft.note.id, links: extractLinks(input.body).length }, 'draft saved');
+    log().info({ step: 'save', ms, noteId: draft.note.id }, 'draft saved');
   } else {
-    log().info({ noteId: draft.note.id }, 'draft duplicate');
+    log().info({ step: 'save', noteId: draft.note.id }, 'draft duplicate');
   }
   return draft;
 });
@@ -66,6 +69,37 @@ lengths, durations, failure codes and hostnames (`hostOf(url)`). For caught erro
 Short lowercase past-tense message (`draft saved`, `import rejected`); data in the object, never
 interpolated into the message. Reuse the field names: `noteId`, `userId`, `ms`, `count`, `error`
 (a domain error code), `err` (`errorSummary` of a caught exception), `host`.
+
+### `tag` and `step`
+
+- `tag`: the user action. The route calls `addLogFields(req, { tag })` first, so every later
+  `log()` line of the request has it: `add-note` (`POST /notes`, text and voice), `analyze-note`
+  (`POST /notes/:id/analyze`). Fastify's own request lines are not tagged; find them by `reqId`.
+- `step`: the process, set on the line itself. Imports and chat reuse some of this code: their
+  lines get a `step` but no `tag`.
+
+| `step` | Lines |
+| --- | --- |
+| `transcription` | `transcription end`, `transcription failed` |
+| `links` | `links read` |
+| `model-attempt` | `model answered`, `model failed` |
+| `prompt` | `prompt answered` (`buildMs`, `ms`, `ok`, sizes) |
+| `classify` | `note classified` (`loadMs`, `linksMs`, `aiMs`) |
+| `save` | `draft saved` (`ms`), `draft duplicate` |
+
+### What the classify call sends
+
+`prompt answered` logs the size of each part, never its text.
+
+| Part | Contents | Size today | Log field |
+| --- | --- | --- | --- |
+| Instructions | Fixed `SYSTEM` text | 1,446 characters, every call | `systemChars` |
+| Date and language | Two short lines | Tiny | in `promptChars` |
+| Taxonomy | Every usable category and tag: 36-character id + name | Grows with the taxonomy | `taxonomyChars` |
+| Workspaces | Id + name, only with 2 or more | Small | `workspacesChars` |
+| Note | Full text | Up to 10,000 characters | `noteChars` |
+| Links | Address, title, site, description, page text, for up to 3 read links; address only for the rest | Up to 4,000 characters of page text per link | `linksChars` |
+| Answer format | JSON schema added by the AI SDK | Fixed | not measured; may count in `inputTokens` |
 
 ## 6. New port or external service
 
