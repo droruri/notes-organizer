@@ -20,9 +20,11 @@ test('changing a category color saves and shows on the collapsed note card', asy
   await page.getByRole('button', { name: 'הוספת קטגוריה' }).click();
   await page.getByRole('button', { name: `מחיקת ${gone}` }).click();
 
+  await expect(page.getByRole('button', { name: `שחזור ${gone}` })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: `צבע של ${gone}` })).toHaveCount(0);
+  await page.getByRole('button', { name: category, exact: true }).click();
   const group = page.getByRole('radiogroup', { name: `צבע של ${category}` });
   await expect(group.getByRole('radio')).toHaveCount(8);
-  await expect(page.getByRole('radiogroup', { name: `צבע של ${gone}` })).toHaveCount(0);
   const box = await group.getByRole('radio').first().boundingBox();
   expect(box?.width).toBe(36);
   expect(box?.height).toBe(36);
