@@ -77,7 +77,7 @@ export function isSnoozed(note: Pick<Note, 'snoozedUntil'>, today: string): bool
 }
 
 /** The viewer's local `YYYY-MM-DD` for a timestamp, matching the date the card displays. */
-const localDay = (iso: string): string => new Date(iso).toLocaleDateString('en-CA');
+export const localDay = (iso: string): string => new Date(iso).toLocaleDateString('en-CA');
 
 const inRange = (value: string | null, from: string, to: string): boolean => {
   if (from === '' && to === '') return true;

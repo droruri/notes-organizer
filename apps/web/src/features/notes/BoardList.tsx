@@ -2,10 +2,8 @@ import type { Note } from '@notes/shared';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '../../ui/Segmented';
+import { boardGroups, COLUMNS, type Column } from './boardGroups';
 import { NoteList } from './NoteList';
-
-const COLUMNS = ['todo', 'in_progress', 'done'] as const;
-type Column = (typeof COLUMNS)[number];
 
 type ListProps = ComponentProps<typeof NoteList>;
 
@@ -18,12 +16,7 @@ export function BoardList({
   const [active, setActive] = useState<Column>('todo');
   const { hiddenStatuses } = list;
   const { groups, columns } = useMemo(() => {
-    const groups: Record<Column, Note[]> = { todo: [], in_progress: [], done: [] };
-    for (const n of visible) {
-      if (n.status === 'todo' || n.status === 'in_progress' || n.status === 'done') {
-        groups[n.status].push(n);
-      }
-    }
+    const groups = boardGroups(visible);
     const columns = COLUMNS.filter(
       (c) => c !== 'in_progress' || !hiddenStatuses.includes('in_progress') || groups[c].length > 0,
     );

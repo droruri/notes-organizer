@@ -526,5 +526,17 @@
     "upToDate": "Up to date",
     "failed": "Couldn't refresh ·",
     "retry": "Retry"
+  },
+  "export": {
+    "button": "Export",
+    "title": "Export notes",
+    "summary_one": "{{count}} note, about {{size}} characters",
+    "summary_other": "{{count}} notes, about {{size}} characters",
+    "scope": "The notes shown in the list now.",
+    "privacy": "Anyone you give this text to can read these notes.",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "copyFailed": "Copying failed. Download the file instead.",
+    "download": "Download file"
   }
 }

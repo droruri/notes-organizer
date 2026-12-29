@@ -38,6 +38,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   localStorage.clear();
+  Reflect.deleteProperty(navigator, 'clipboard');
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -1155,5 +1156,83 @@ describe('NotesScreen checklist in view mode', () => {
     for (const box of screen.getAllByRole('checkbox')) {
       expect(box instanceof HTMLInputElement && box.disabled).toBe(true);
     }
+  });
+});
+
+describe('NotesScreen export', () => {
+  const setup = (
+    path: string,
+    taxonomy: Promise<Taxonomy> = Promise.resolve({ categories: [] }),
+  ) => {
+    vi.spyOn(api, 'notes').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(api, 'taxonomy').mockReturnValue(taxonomy);
+    const writeText = vi.fn(async (_text: string) => {});
+    // `onLine` is already false from the file's beforeEach.
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(
+      ['notes'],
+      [
+        { ...note(1, 'apple done', []), status: 'done' },
+        { ...note(2, 'apple draft', []), status: 'draft' },
+        note(3, 'apple todo', []),
+        note(4, 'banana', []),
+      ],
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <NotesScreen />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return writeText;
+  };
+  const search = (text: string) =>
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: text } });
+  const copiedTitles = async (writeText: ReturnType<typeof setup>) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy text' }));
+    await screen.findByRole('button', { name: 'Copied' });
+    return writeText.mock.calls[0]?.[0].match(/^title: .*$/gm);
+  };
+  const exportButton = () => screen.findByRole('button', { name: 'Export' });
+
+  it('exports only the filtered notes, in the list order, while offline', async () => {
+    const writeText = setup('/');
+    await exportButton();
+    search('apple');
+    await waitFor(() => expect(screen.queryByText('banana')).toBeNull());
+    expect(await copiedTitles(writeText)).toEqual([
+      'title: apple draft',
+      'title: apple todo',
+      'title: apple done',
+    ]);
+  });
+
+  it('follows the board columns and leaves drafts out', async () => {
+    const writeText = setup('/?view=board');
+    await exportButton();
+    search('apple');
+    await waitFor(() => expect(screen.queryByText('banana')).toBeNull());
+    expect(await copiedTitles(writeText)).toEqual(['title: apple todo', 'title: apple done']);
+  });
+
+  it('is disabled when no note is shown', async () => {
+    setup('/');
+    const button = await exportButton();
+    search('no such note');
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(true));
+  });
+
+  it('is absent in Today', async () => {
+    setup('/?view=today');
+    await screen.findByRole('heading', { name: 'Today' });
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+  });
+
+  it('is absent until the categories load', () => {
+    setup('/', new Promise(() => {}));
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
   });
 });
