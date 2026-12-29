@@ -16,7 +16,11 @@ for (const [label, viewport] of [
     // Desktop ticks in the expanded card; phone cards have no arrow, so they tick in the note.
     const wide = viewport.width >= 1024;
     if (wide) await card.getByRole('button', { name: 'הרחבה' }).click();
-    else await card.getByText('2/4').or(card.getByText('0/4')).click({ force: true });
+    else {
+      // The card's full-tap overlay sits on the progress text, so tap the card's title button.
+      await expect(card.getByText('2/4').or(card.getByText('0/4'))).toBeVisible();
+      await card.getByRole('button', { name: head }).click();
+    }
     const boxes = wide ? card : page;
     await boxes.getByRole('checkbox', { name: 'חלב' }).click();
     await expect(boxes.getByRole('checkbox', { name: 'חלב' })).toBeChecked();
