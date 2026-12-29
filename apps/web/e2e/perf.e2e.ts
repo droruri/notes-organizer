@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, noteCards, NOTE_CARDS } from './helpers';
 
 // Interaction timings on ~300 notes (docs/performance.md § Interaction timings). Ceilings are about
 // 3x the recorded baseline, so a slow runner does not flake but a real regression still fails.
@@ -64,11 +64,11 @@ test('interaction timings on ~300 notes', async ({ page }) => {
 
   // Notes list: navigation start → first card painted, and the LCP entry.
   await page.reload();
-  await page.waitForFunction(() => document.querySelectorAll('ul.gap-3 > li').length > 0, null, {
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length > 0, NOTE_CARDS, {
     polling: 'raf',
   });
   const list = await page.evaluate(() => performance.now());
-  await page.waitForFunction(() => document.querySelectorAll('ul.gap-3 > li').length >= 50);
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length >= 50, NOTE_CARDS);
   // Resolves with the last LCP entry's start time, or null if the browser reported none in the window.
   const lcp = await page.evaluate(
     () =>
@@ -99,7 +99,7 @@ test('interaction timings on ~300 notes', async ({ page }) => {
     );
   });
   await search.pressSequentially(NEEDLE, { delay: 20 });
-  await page.waitForFunction(() => document.querySelectorAll('ul.gap-3 > li').length === 1, null, {
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 1, NOTE_CARDS, {
     polling: 'raf',
   });
   const searchMs = await page.evaluate(
@@ -109,7 +109,7 @@ test('interaction timings on ~300 notes', async ({ page }) => {
   expect(searchMs).toBeLessThan(CEILING_MS.search);
 
   // Open a note: click → the detail pane shows the note's text.
-  const card = page.locator('ul.gap-3 > li').first();
+  const card = noteCards(page).first();
   await page.evaluate(() => {
     document.addEventListener(
       'click',

@@ -1,11 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { cardTexts, composeNote, loadOfflineChunks, signIn, unique } from './helpers';
+import { cardTexts, composeNote, loadOfflineChunks, signIn, unique, noteCards } from './helpers';
 
 // Scripted in the API's fake AI (apps/api/src/ai/provider.ts, AI_FAKE=1).
 const CATEGORIES_ANSWER = 'fake categories: עבודה, בית, אישי';
-
-const card = (page: import('@playwright/test').Page, text: string) =>
-  page.locator('ul.gap-3 > li', { hasText: text });
 
 const save = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: 'שמירה', exact: true }).click();
@@ -20,12 +17,12 @@ test('sign in → add a text note → review the draft → submit → appears in
   await composeNote(page, calm);
   await page.getByLabel('דחיפות').selectOption({ label: 'לא קריטי' });
   await save(page);
-  await expect(card(page, calm)).toBeVisible();
+  await expect(noteCards(page, calm)).toBeVisible();
 
   await composeNote(page, hot);
   await page.getByLabel('דחיפות').selectOption({ label: 'דחוף' });
   await save(page);
-  await expect(card(page, hot)).toBeVisible();
+  await expect(noteCards(page, hot)).toBeVisible();
 
   const texts = await cardTexts(page);
   const at = (needle: string) => texts.findIndex((t) => t.includes(needle));
@@ -47,16 +44,16 @@ test('filtering by a tag narrows the list', async ({ page }) => {
   await page.getByLabel('הוסף אל').selectOption(category);
   await page.getByRole('button', { name: 'הוספה', exact: true }).click();
   await save(page);
-  await expect(card(page, tagged)).toBeVisible();
+  await expect(noteCards(page, tagged)).toBeVisible();
 
   await composeNote(page, other);
   await save(page);
-  await expect(card(page, other)).toBeVisible();
+  await expect(noteCards(page, other)).toBeVisible();
 
   await page.getByRole('button', { name: 'סינון' }).click();
   await page.getByRole('button', { name: tag, exact: true }).click();
-  await expect(card(page, tagged)).toBeVisible();
-  await expect(card(page, other)).toHaveCount(0);
+  await expect(noteCards(page, tagged)).toBeVisible();
+  await expect(noteCards(page, other)).toHaveCount(0);
 });
 
 test('a note written offline is sent from the dialog once back online', async ({

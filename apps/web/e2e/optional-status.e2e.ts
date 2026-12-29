@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -13,7 +13,7 @@ test('a note saved without status has no pill; edit can turn tracking on', async
   await page.screenshot({ path: '/tmp/e2e-shots/review-off.png' });
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
 
-  const card = page.locator('ul.gap-3 > li', { hasText: body });
+  const card = noteCards(page, body);
   await expect(card).toBeVisible();
   await expect(card.locator('.pill-dot')).toHaveCount(0);
   expect(await card.getAttribute('class')).toContain('status-none');
@@ -28,7 +28,7 @@ test('a note saved without status has no pill; edit can turn tracking on', async
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
   // Save lands on the read-only view; Back returns to the list.
   await page.getByRole('button', { name: 'חזרה', exact: true }).click();
-  const card2 = page.locator('ul.gap-3 > li', { hasText: body });
+  const card2 = noteCards(page, body);
   await expect(card2.locator('.pill-dot', { hasText: 'לביצוע' })).toBeVisible();
   await page.screenshot({ path: '/tmp/e2e-shots/card-todo.png' });
 });

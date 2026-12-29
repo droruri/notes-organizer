@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 const URL_ = 'https://lnkd.in/p/dZ2Xfdma';
 const LONG = 'https://example.com/' + 'a-very-long-path-segment/'.repeat(8) + 'end';
@@ -64,7 +64,7 @@ test.describe('expanded card', () => {
     const tag = unique('כרטיס');
     await makeNote(page, `ראה ${URL_}.`, tag);
     await page.goto('/');
-    const card = page.locator('ul.gap-3 > li', { hasText: tag });
+    const card = noteCards(page, tag);
     await card.getByRole('button', { name: 'הרחבה' }).first().click();
     const link = card.getByRole('link', { name: URL_ });
     await expect(link).toHaveAttribute('target', '_blank');

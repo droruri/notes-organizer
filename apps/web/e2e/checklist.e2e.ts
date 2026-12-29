@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 for (const [label, viewport] of [
   ['390', { width: 390, height: 844 }],
@@ -12,7 +12,7 @@ for (const [label, viewport] of [
     await composeNote(page, `${head}\nחלב\nלהתקשר לדן\nלשלם חשבון`);
     await page.getByRole('button', { name: /הפיכה לרשימה/ }).click();
     await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-    const card = page.locator('ul.gap-3 > li', { hasText: head });
+    const card = noteCards(page, head);
     await card.getByRole('button', { name: 'הרחבה' }).click();
     await card.getByRole('checkbox', { name: 'חלב' }).click();
     await expect(card.getByRole('checkbox', { name: 'חלב' })).toBeChecked();
@@ -20,6 +20,6 @@ for (const [label, viewport] of [
     await expect(card.getByRole('checkbox', { name: 'להתקשר לדן' })).toBeChecked();
     await expect(card.getByText('2/4')).toBeVisible();
     await page.reload();
-    await expect(page.locator('ul.gap-3 > li', { hasText: head }).getByText('2/4')).toBeVisible();
+    await expect(noteCards(page, head).getByText('2/4')).toBeVisible();
   });
 }

@@ -19,8 +19,15 @@ export async function composeNote(page: Page, body: string) {
   await expect(page.getByRole('textbox', { name: 'טקסט' })).toHaveValue(body);
 }
 
-/** Texts of the note cards, in the order shown (NoteList's `ul.gap-3`, not the outbox's). */
-export const cardTexts = (page: Page) => page.locator('ul.gap-3 > li').allInnerTexts();
+/** The note cards in `NoteList` (not the outbox's, not compact rows), by a hook that does not depend on styling. */
+export const NOTE_CARDS = '[data-testid="note-list"] > li';
+
+/** The note cards, optionally only those that contain `text`. */
+export const noteCards = (page: Page, text?: string | RegExp) =>
+  page.locator(NOTE_CARDS, text === undefined ? {} : { hasText: text });
+
+/** Texts of the note cards, in the order shown. */
+export const cardTexts = (page: Page) => noteCards(page).allInnerTexts();
 
 /** Opens the form settings sheet from the app menu (#179) and returns its dialog. */
 export async function openFormSettings(page: Page) {

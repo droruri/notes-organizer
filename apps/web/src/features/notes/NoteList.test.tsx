@@ -47,9 +47,12 @@ describe('NoteList density', () => {
     } satisfies Note;
     const { rerender } = render(<NoteList {...props} notes={[n]} filtered={false} />);
     expect(screen.queryByRole('button', { name: 'Expand' })).not.toBeNull();
+    // The E2E specs find note cards by this hook (e2e/helpers.ts). Compact rows have no hook.
+    expect(screen.getByTestId('note-list').children).toHaveLength(1);
     rerender(<NoteList {...props} notes={[n]} filtered={false} compact />);
     expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull();
     screen.getByRole('button', { name: /move to/ });
+    expect(screen.queryByTestId('note-list')).toBeNull();
   });
 });
 

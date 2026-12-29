@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -23,7 +23,7 @@ for (const viewport of [
       // Other specs add notes for the same user in parallel, so narrow the list to this one.
       await page.getByRole('combobox').fill(body);
       await page.keyboard.press('Escape');
-      await expect(page.locator('ul.gap-3 > li')).toHaveCount(1);
+      await expect(noteCards(page)).toHaveCount(1);
       await context.setOffline(true);
 
       await page.getByRole('button', { name: 'ייצוא', exact: true }).click();
