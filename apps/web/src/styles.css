@@ -755,6 +755,7 @@
   /* Language row: label at the start, a compact segmented control inset from the row edge. */
   .menu-lang {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
@@ -776,7 +777,7 @@
     background: var(--surface-hover);
   }
   .menu-lang .segment {
-    min-width: 3.5rem;
+    min-width: 4rem;
     padding: 0 0.625rem;
     border-radius: calc(var(--r-sm) - 3px);
     line-height: 1;
