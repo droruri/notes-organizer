@@ -56,7 +56,9 @@ describe('Screens routes', () => {
 
   it('opens a new note from the tab bar and keeps the list view in the URL', () => {
     renderAt('/?view=today', false);
-    fireEvent.click(screen.getAllByRole('button', { name: i18n.t('notes.add') })[0] as Element);
+    const [addButton] = screen.getAllByRole('button', { name: i18n.t('notes.add') });
+    if (!addButton) throw new Error('new-note button missing from the tab bar');
+    fireEvent.click(addButton);
     expect(screen.getByTestId('url').textContent).toBe('/new?view=today');
   });
 
