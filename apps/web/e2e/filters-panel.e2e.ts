@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { composeNote, noteCards, signIn, unique } from './helpers';
 
 const filterButton = (page: Page) => page.getByRole('button', { name: /^סינון/ });
@@ -35,6 +35,19 @@ const edgeGap = async (page: Page) => {
     })
     .toBeLessThan(1);
 };
+
+/** The element's center is what a click there would hit: nothing lies over it. */
+async function expectUncovered(target: Locator) {
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const y = box.top + Math.min(box.height / 2, 20);
+        return el.contains(document.elementFromPoint(box.left + box.width / 2, y));
+      }),
+    )
+    .toBe(true);
+}
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -118,6 +131,39 @@ test.describe('desktop', () => {
       await noteCards(page, body).getByRole('button').first().click();
       await openPanel(page);
       await edgeGap(page);
+    });
+  }
+
+  for (const width of [1024, 1280]) {
+    test(`at ${width}px on the board the panel covers neither the buttons nor a column`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await signIn(page);
+      const body = unique('board-panel');
+      await addNote(page, body);
+      await page.goto('/?view=board');
+      const list = page.locator('[data-panes] > [data-slot="list"]');
+      const padding = () => list.evaluate((el) => getComputedStyle(el).paddingInlineEnd);
+      const before = await padding();
+      await openPanel(page);
+      // RTL: the inline end is the left edge; the panel slides in.
+      await expect.poll(async () => (await panel(page).boundingBox())?.x).toBe(0);
+      for (const name of [/^סינון/, /^שאלה/, /^הקלטה/, /^ייצוא/]) {
+        const button = page.getByRole('button', { name }).filter({ visible: true }).first();
+        await expectUncovered(button);
+      }
+      for (const status of ['לביצוע', 'בתהליך', 'הושלם']) {
+        // A narrow board shows one column at a time, picked by the status switch.
+        const tab = page.getByRole('radio', { name: new RegExp(`^${status}`) });
+        if (await tab.isVisible()) await tab.click();
+        const column = page.getByRole('region', { name: status, exact: true });
+        await column.scrollIntoViewIfNeeded();
+        await expectUncovered(column);
+      }
+      await panel(page).getByRole('button', { name: 'סגירה' }).click();
+      await expect(panel(page)).toHaveCount(0);
+      expect(await padding()).toBe(before);
     });
   }
 
