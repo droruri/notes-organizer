@@ -18,6 +18,8 @@ test('pinning a category persists and puts it first in the notes category strip'
   await page.getByRole('menuitem', { name: 'קטגוריות ותגיות' }).click();
   await page.getByLabel('קטגוריה חדשה').fill(name);
   await page.getByRole('button', { name: 'הוספת קטגוריה' }).click();
+  // Leave only once the list was refetched, so the strip snapshot below includes the new category.
+  await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
   await toNotes(page);
   const strip = page.getByRole('list', { name: 'קטגוריות' });

@@ -38,7 +38,7 @@ export function CategoryEditor({
         ) : (
           <>
             {titled && (
-              <h2 className="me-auto text-lg font-semibold break-words">
+              <h2 className="me-auto min-w-0 text-lg font-semibold wrap-anywhere">
                 {c.name}
                 {c.deleted && <span className="pill ms-2">{t('taxonomy.deleted')}</span>}
               </h2>
@@ -98,7 +98,7 @@ export function CategoryEditor({
         type="button"
         aria-pressed={c.pinned}
         disabled={a.busy}
-        className="btn btn-ghost min-h-11 min-w-11 self-start"
+        className="btn btn-ghost min-h-11 max-w-full min-w-11 self-start py-2 text-start wrap-anywhere whitespace-normal"
         onClick={() => a.setPinned(c.id, !c.pinned)}
       >
         <Icon name="pin" aria-hidden="true" />

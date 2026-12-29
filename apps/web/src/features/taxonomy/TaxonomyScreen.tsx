@@ -35,7 +35,7 @@ export function TaxonomyScreen({
 
   const select = (id: string | null) => {
     setOpenId(id);
-    setRevealId(wide ? null : id);
+    setRevealId(id);
   };
 
   return (

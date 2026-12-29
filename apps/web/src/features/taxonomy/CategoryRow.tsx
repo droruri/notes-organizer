@@ -45,7 +45,7 @@ export function CategoryRow({
               borderColor: `var(--cat-${c.color}-ink)`,
             }}
           />
-          <span className="min-w-0 break-words">{c.name}</span>
+          <span className="min-w-0 wrap-anywhere">{c.name}</span>
           {c.deleted && <span className="pill">{t('taxonomy.deleted')}</span>}
           {c.pinned && <Icon name="pin" size={14} aria-hidden="true" />}
         </button>
