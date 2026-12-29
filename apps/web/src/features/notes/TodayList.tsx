@@ -31,7 +31,7 @@ export function TodayList({
   if (todayCount(groups) === 0) {
     return (
       <div className="enter-fade flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-strong/60 px-6 py-14 text-center">
-        <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
+        <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent-ink">
           <Icon name="calendar" size={22} />
         </span>
         <p className="font-medium">{t('today.empty')}</p>

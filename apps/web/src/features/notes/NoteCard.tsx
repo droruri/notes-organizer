@@ -58,7 +58,7 @@ export const NoteCard = memo(function NoteCard({
   return (
     <li
       aria-current={selected ? 'true' : undefined}
-      className={`card slip [contain-intrinsic-size:auto_9rem] [content-visibility:auto] ${statusClass(note.status)} flex flex-col gap-3 p-4 ps-5 ${selected ? 'ring-2 ring-accent' : ''} ${fresh ? 'note-fresh' : ''}`}
+      className={`card slip [contain-intrinsic-size:auto_9rem] [content-visibility:auto] ${statusClass(note.status)} flex flex-col gap-3 p-4 ps-5 ${selected ? 'ring-2 ring-accent-ink' : ''} ${fresh ? 'note-fresh' : ''}`}
     >
       <NoteCardHeader
         note={note}

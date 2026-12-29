@@ -49,7 +49,7 @@ export function NotesHeader({
           onFocus={() => void loadChat()}
           className="btn min-h-11"
         >
-          <Icon name="spark" size={16} className="text-accent" />
+          <Icon name="spark" size={16} className="text-accent-ink" />
           {t('chat.open')}
         </button>
         <button type="button" onClick={onRecord} className="btn max-lg:hidden">
@@ -60,7 +60,7 @@ export function NotesHeader({
           <button
             type="button"
             onClick={onNew}
-            className="btn btn-primary max-lg:h-14 max-lg:rounded-full max-lg:px-5 max-lg:text-base max-lg:shadow-[0_10px_28px_-8px_color-mix(in_oklab,var(--accent)_55%,transparent)] lg:hidden"
+            className="btn btn-primary max-lg:h-14 max-lg:rounded-full max-lg:px-5 max-lg:text-base lg:hidden"
           >
             <Icon name="plus" size={22} />
             {t('notes.add')}

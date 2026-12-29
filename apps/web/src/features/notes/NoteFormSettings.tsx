@@ -60,7 +60,7 @@ export function NoteFormSettings({ onClose }: { onClose: () => void }) {
                       checked={shown}
                       aria-label={show(name)}
                       onChange={(e) => draft.setShown(row, e.target.checked)}
-                      className={`h-5 w-9 accent-[var(--accent)] ${shown ? 'ms-auto' : ''}`}
+                      className={`h-5 w-9 accent-[var(--accent-ink)] ${shown ? 'ms-auto' : ''}`}
                     />
                   </label>
                   {shown && (row === 'importance' || row === 'urgency') && (

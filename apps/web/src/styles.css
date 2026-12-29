@@ -1,40 +1,38 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens. Notes are paper slips on a cool desk; Claude's suggestions are marked
+ * Design tokens. Neutral surfaces with one azure accent; Claude's suggestions are marked
  * with highlighter yellow (--marker). Status colors double as the slip's edge.
  */
 :root {
   color-scheme: light;
-  --bg: #f3f5f2;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f8faf8;
-  --fg: #16242a;
-  --muted: #5d6e73;
-  --line: #dce2df;
+  --surface-2: #f5f5f5;
+  --fg: #1c1c1c;
+  --muted: #5c5c5c;
+  --line: #e3e3e3;
   /* Form-control edges: 3:1 against --surface. */
-  --line-strong: #849397;
-  --surface-hover: #eaefec;
-  --accent: #0b5c78;
-  --accent-hover: #094c63;
+  --line-strong: #858585;
+  --surface-hover: #e6e6e6;
+  /* --accent is a fill behind white text; --accent-ink is for text, icons, borders, focus. */
+  --accent: #0b66c3;
+  --accent-ink: #0a559f;
+  --accent-hover: #0a559f;
   --accent-fg: #ffffff;
-  --accent-soft: #e2eff3;
+  --accent-soft: #dfeefc;
   --marker: #ffe07a;
   --marker-fg: #3d3000;
   --ok: #2f7d4f;
   --warn: #a8670f;
   --danger: #b42318;
   --danger-soft: #fdecea;
-  --shadow-rgb: 22 36 42;
+  --shadow-rgb: 0 0 0;
   --tab-h: 49px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-xl: 22px;
-  --e-1: 0 0 0 1px rgb(var(--shadow-rgb) / 0.06), 0 1px 2px rgb(var(--shadow-rgb) / 0.05);
-  --e-2:
-    0 0 0 1px rgb(var(--shadow-rgb) / 0.06), 0 1px 2px rgb(var(--shadow-rgb) / 0.04),
-    0 4px 12px -4px rgb(var(--shadow-rgb) / 0.1);
+  --r-sm: 4px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --r-xl: 14px;
   --e-3: 0 0 0 1px rgb(var(--shadow-rgb) / 0.08), 0 16px 40px -12px rgb(var(--shadow-rgb) / 0.3);
   /* Category palette: ink on tint is 4.5:1, ink edge on --surface 3:1. No yellow (that is --marker). */
   --cat-blue-tint: #dbeafe;
@@ -54,7 +52,7 @@
   --cat-slate-tint: #e2e8f0;
   --cat-slate-ink: #334155;
   /* The select arrow, stroked in --line-strong (a data URI cannot read a CSS variable). */
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23849397' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23858585' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -63,18 +61,19 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #0d171b;
-    --surface: #142227;
-    --surface-2: #182a30;
-    --fg: #e5edec;
-    --muted: #93a6a9;
-    --line: #24363c;
-    --line-strong: #5f767c;
-    --surface-hover: #1d3138;
-    --accent: #6cc3dd;
-    --accent-hover: #8fd3e7;
-    --accent-fg: #062b38;
-    --accent-soft: #163a46;
+    --bg: #181818;
+    --surface: #1e1e1e;
+    --surface-2: #272727;
+    --fg: #f2f2f2;
+    --muted: #ababab;
+    --line: #303030;
+    --line-strong: #7e7e7e;
+    --surface-hover: #363636;
+    --accent: #0b66c3;
+    --accent-ink: #82bdf7;
+    --accent-hover: #0a559f;
+    --accent-fg: #ffffff;
+    --accent-soft: #133a5e;
     --marker: #e9c94e;
     --marker-fg: #2b2100;
     --ok: #6fcf97;
@@ -82,9 +81,7 @@
     --danger: #f28b82;
     --danger-soft: #3a1d1b;
     --shadow-rgb: 0 0 0;
-    /* Black shadows vanish on dark surfaces; a light hairline keeps card edges visible. */
-    --e-1: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4);
-    --e-2: 0 0 0 1px rgb(255 255 255 / 0.06), 0 4px 12px -4px rgb(0 0 0 / 0.5);
+    /* Black shadows vanish on dark surfaces; a light hairline keeps sheet edges visible. */
     --e-3: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 40px -12px rgb(0 0 0 / 0.6);
     --cat-blue-tint: #1e3a5f;
     --cat-blue-ink: #93c5fd;
@@ -102,7 +99,7 @@
     --cat-red-ink: #fca5a5;
     --cat-slate-tint: #2b3a47;
     --cat-slate-ink: #cbd5e1;
-    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235f767c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237e7e7e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   }
 }
 
@@ -116,6 +113,7 @@
   --color-line-strong: var(--line-strong);
   --color-surface-hover: var(--surface-hover);
   --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-marker: var(--marker);
   --color-marker-fg: var(--marker-fg);
@@ -123,7 +121,7 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --font-sans: 'IBM Plex Sans Hebrew', system-ui, sans-serif;
+  --font-sans: system-ui, sans-serif;
 }
 
 @layer base {
@@ -150,7 +148,7 @@
     color: var(--marker-fg);
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-ink);
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -176,16 +174,14 @@
     padding: 0 1rem;
     border: 1px solid transparent;
     border-radius: var(--r-md);
-    background: var(--surface);
+    background: var(--surface-2);
     color: var(--fg);
     font-size: 0.9375rem;
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
-    box-shadow:
-      0 0 0 1px var(--line),
-      var(--e-1);
+    box-shadow: 0 0 0 1px var(--line);
     transition-property: background-color, color, box-shadow, scale;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
@@ -208,9 +204,7 @@
   .btn-primary {
     background: var(--accent);
     color: var(--accent-fg);
-    box-shadow:
-      var(--e-1),
-      inset 0 1px 0 rgb(255 255 255 / 0.12);
+    box-shadow: none;
   }
   .btn-ghost {
     background: transparent;
@@ -276,7 +270,7 @@
     min-width: 0;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--line-strong);
-    border-radius: 10px;
+    border-radius: var(--r-md);
     background: var(--surface);
     color: var(--fg);
     font: inherit;
@@ -291,8 +285,8 @@
   }
   .field:focus-visible {
     outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+    border-color: var(--accent-ink);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-ink) 22%, transparent);
   }
   textarea.field {
     resize: vertical;
@@ -319,22 +313,21 @@
   .check {
     width: 1.125rem;
     height: 1.125rem;
-    accent-color: var(--accent);
+    accent-color: var(--accent-ink);
   }
 
   /* Surfaces --------------------------------------------------------------- */
   .card {
     border: 1px solid transparent;
     border-radius: var(--r-lg);
-    background: var(--surface);
-    box-shadow: var(--e-2);
+    background: var(--surface-2);
     touch-action: manipulation;
   }
   /* A note slip: the inline-start edge carries the status color. */
   .slip {
     position: relative;
     overflow: hidden;
-    transition-property: box-shadow;
+    transition-property: background-color;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
   }
@@ -350,10 +343,7 @@
   }
   @media (hover: hover) {
     .slip:hover {
-      box-shadow:
-        0 0 0 1px rgb(var(--shadow-rgb) / 0.1),
-        0 2px 4px rgb(var(--shadow-rgb) / 0.05),
-        0 10px 24px -8px rgb(var(--shadow-rgb) / 0.16);
+      background: var(--surface-hover);
     }
   }
   .status-draft {
@@ -363,7 +353,7 @@
     --slip: var(--line);
   }
   .status-todo {
-    --slip: var(--accent);
+    --slip: var(--accent-ink);
   }
   .status-in_progress {
     --slip: var(--warn);
@@ -378,7 +368,7 @@
     padding: 2px;
     gap: 2px;
     border: 1px solid var(--line-strong);
-    border-radius: 10px;
+    border-radius: var(--r-md);
     background: var(--surface);
   }
   .segment {
@@ -620,9 +610,9 @@
     color: inherit;
   }
   .chip[aria-pressed='true'] {
-    border-color: var(--accent);
+    border-color: var(--accent-ink);
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-ink);
     font-weight: 600;
   }
   @media (hover: hover) {
@@ -675,7 +665,7 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgb(8 18 22 / 0.45);
+    background: rgb(0 0 0 / 0.45);
   }
   /* Sheet: bottom sheet under 640px, centered dialog above (see ui/Sheet.tsx). */
   .sheet {
@@ -825,6 +815,10 @@
   }
   [dir='rtl'] .toast {
     padding: 0.625rem 1rem 0.625rem 0.625rem;
+  }
+  /* The toast is filled with --fg, where --accent-ink is under 3:1. */
+  .toast :focus-visible {
+    outline-color: currentColor;
   }
   .toast .btn {
     background: transparent;

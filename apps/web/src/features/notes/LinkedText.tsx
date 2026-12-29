@@ -10,7 +10,7 @@ export function LinkedText({ text }: { text: string }) {
         target="_blank"
         rel="noopener noreferrer"
         dir="ltr"
-        className="text-accent underline underline-offset-2 break-all transition-opacity duration-150 hover:opacity-80"
+        className="text-accent-ink underline underline-offset-2 break-all transition-opacity duration-150 hover:opacity-80"
       >
         {seg.url}
       </a>

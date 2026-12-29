@@ -32,3 +32,34 @@ describe.each(Object.entries(themes))('category colors, %s theme', (_name, theme
     expect(contrast(ink, token(theme, 'surface'))).toBeGreaterThanOrEqual(3);
   });
 });
+
+const SURFACES = ['bg', 'surface', 'surface-2', 'surface-hover'];
+const on = (inks: string[], fills: string[]) =>
+  inks.flatMap((ink) => fills.map((fill): [string, string] => [ink, fill]));
+
+const TEXT_PAIRS: [string, string][] = [
+  ...on(['fg', 'muted', 'accent-ink'], SURFACES),
+  ...on(['fg', 'accent-ink'], ['accent-soft']),
+  ...on(['accent-fg'], ['accent', 'accent-hover']),
+  ...on(['marker-fg'], ['marker']),
+  ...on(['danger'], ['surface', 'danger-soft']),
+];
+/** Field edges and focus rings. */
+const EDGE_PAIRS = on(['line-strong', 'accent-ink'], ['bg', 'surface', 'surface-2']);
+
+describe.each(Object.entries(themes))('token contrast, %s theme', (_name, theme) => {
+  it.each(TEXT_PAIRS)('text --%s on --%s ≥ 4.5:1', (ink, fill) => {
+    expect(contrast(token(theme, ink), token(theme, fill))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(EDGE_PAIRS)('edge --%s on --%s ≥ 3:1', (edge, fill) => {
+    expect(contrast(token(theme, edge), token(theme, fill))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+it('loads no font from Google', () => {
+  for (const file of ['../index.html', '../vite.config.ts']) {
+    const source = readFileSync(join(import.meta.dirname, file), 'utf8');
+    expect(source).not.toMatch(/fonts\.(googleapis|gstatic)/);
+  }
+});

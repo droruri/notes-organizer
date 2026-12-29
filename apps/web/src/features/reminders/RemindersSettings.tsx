@@ -62,7 +62,7 @@ export function RemindersSettings() {
                 disabled={toggle.isPending}
                 aria-label={t('reminders.on')}
                 onChange={(e) => toggle.mutate(e.target.checked)}
-                className="ms-auto h-5 w-9 accent-[var(--accent)]"
+                className="ms-auto h-5 w-9 accent-[var(--accent-ink)]"
               />
             </label>
           </li>
