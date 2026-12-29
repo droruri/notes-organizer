@@ -69,4 +69,13 @@ describe('SidePanel', () => {
     expect(slot?.hasAttribute('inert')).toBe(false);
     expect(document.querySelector('textarea')?.value).toBe('unsaved');
   });
+
+  it('makes the list give up room when there is no reading pane', () => {
+    document.body.innerHTML = '<div data-panes><div data-slot="list"></div></div>';
+    const list = document.querySelector('[data-slot="list"]');
+    const { unmount } = setup();
+    expect(list?.className).toBe('lg:pe-[23rem]!');
+    unmount();
+    expect(list?.className).toBe('');
+  });
 });
