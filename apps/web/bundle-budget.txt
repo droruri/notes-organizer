@@ -5,7 +5,7 @@ index.js 34881
 index.css 11980
 Icon.js 17135
 NoteEditor.js 6524
-en.js 4502
+en.js 4966
 ChatPanel.js 2959
 ImportDialog.js 2807
 NoteFormSettings.js 2281
@@ -19,4 +19,4 @@ rolldown-runtime.js 460
 useExit.js 432
 Segmented.js 325
 Loading.js 252
-TOTAL 244685
+TOTAL 251514
