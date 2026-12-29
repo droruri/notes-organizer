@@ -17,9 +17,9 @@ for (const width of [320, 375]) {
     });
     await signIn(page);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const add = page.getByRole('button', { name: 'פתק חדש' }).first();
+    // New note is the icon-only "+" in the center of the tab bar.
+    const add = page.getByRole('navigation').getByRole('button', { name: 'פתק חדש' });
     await expect(add).toBeVisible();
-    await expect(add).toHaveText('פתק חדש');
     await page.screenshot({ path: `/tmp/e2e-shots/quick-${width}.png` });
     for (const a of ALL) {
       const b = page.locator(`[data-quick-action="${a}"]`);
@@ -30,6 +30,8 @@ for (const width of [320, 375]) {
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
     }
     const box = await add.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
   });

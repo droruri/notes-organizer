@@ -122,7 +122,6 @@ export function NotesListPane({
         quickActions={quickActions}
         onChat={() => open(ROUTES.chat)}
         onRecord={quickHandlers.record}
-        onNew={() => open(ROUTES.compose)}
         onQuick={(a) => quickHandlers[a]()}
       />
       {!todayMode && (

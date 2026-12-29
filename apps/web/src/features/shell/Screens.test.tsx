@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { i18n } from '../../lib/i18n';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Note } from '@notes/shared';
 import { api } from '../../lib/api';
@@ -19,12 +19,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function Url() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="url">{pathname + search}</output>;
+}
+
 const renderAt = (path: string, isAdmin: boolean) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <AuthContext.Provider value={{ state: 'allowed', isAdmin, signOut: async () => {} }}>
         <MemoryRouter initialEntries={[path]}>
           <Screens />
+          <Url />
         </MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>,
@@ -46,6 +52,12 @@ describe('Screens routes', () => {
     fireEvent.click(screen.getByRole('button', { name: i18n.t('app.menu') }));
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getByRole('menuitem', { name: i18n.t('auth.signOut') })).toBeTruthy();
+  });
+
+  it('opens a new note from the tab bar and keeps the list view in the URL', () => {
+    renderAt('/?view=today', false);
+    fireEvent.click(screen.getAllByRole('button', { name: i18n.t('notes.add') })[0] as Element);
+    expect(screen.getByTestId('url').textContent).toBe('/new?view=today');
   });
 
   it('redirects unknown paths to the notes list', () => {

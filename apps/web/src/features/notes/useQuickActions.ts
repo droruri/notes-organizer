@@ -1,7 +1,7 @@
 import { DEFAULT_QUICK_ACTIONS, QuickAction, type Settings } from '@notes/shared';
 import { ROUTES } from '../shell/routes';
 
-/** Mobile quick actions next to "New Note", in canonical order, and what each one does. */
+/** Mobile floating quick actions, in canonical order, and what each one does. */
 export function useQuickActions(
   settings: Settings | undefined,
   onWorkspaces: (() => void) | undefined,
