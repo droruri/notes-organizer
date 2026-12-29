@@ -63,7 +63,7 @@ export function WorkspaceRow({
     }
   };
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col p-1">
       {mode === 'rename' ? (
         <form
           onSubmit={(e) => {

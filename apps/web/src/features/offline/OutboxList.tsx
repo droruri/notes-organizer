@@ -29,9 +29,9 @@ export function OutboxList({
 
   return (
     <>
-      <ul ref={listRef} tabIndex={-1} className="flex flex-col gap-2.5 outline-none">
+      <ul ref={listRef} tabIndex={-1} className="group-list outline-none">
         {entries.map((e) => (
-          <li key={e.clientId} className="card slip status-draft flex items-center gap-1 p-2 ps-5">
+          <li key={e.clientId} className="flex items-center gap-1 p-2 ps-4">
             {onOpen ? (
               <button
                 type="button"

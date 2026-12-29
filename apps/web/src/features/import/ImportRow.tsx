@@ -17,7 +17,7 @@ export function ImportRow({
   const { t } = useTranslation();
   return (
     <div
-      className={`card flex items-start gap-3 p-3.5 transition-opacity duration-150 ${
+      className={`flex items-start gap-3 p-3.5 transition-opacity duration-150 ${
         selected ? '' : 'opacity-55'
       }`}
     >
