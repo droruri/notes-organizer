@@ -115,6 +115,8 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  /* Google's mark keeps its own colours, so its circle stays white in both themes. */
+  --color-google-surface: #ffffff;
   --color-marker: var(--marker);
   --color-marker-fg: var(--marker-fg);
   --color-ok: var(--ok);
@@ -816,10 +818,6 @@
   }
   [dir='rtl'] .toast {
     padding: 0.625rem 1rem 0.625rem 0.625rem;
-  }
-  /* The toast is filled with --fg, where --accent-ink is under 3:1. */
-  .toast :focus-visible {
-    outline-color: currentColor;
   }
   .toast .btn {
     background: transparent;

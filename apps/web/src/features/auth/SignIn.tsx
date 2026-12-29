@@ -37,7 +37,7 @@ export function SignIn() {
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="text-accent-ink h-40 w-60"
+        className="text-accent-ink h-32 w-60"
       >
         <path className="fill-marker stroke-none" d="M76 70h66l-3 14H74z" />
         <path d="M62 16h82l28 28v94a8 8 0 0 1-8 8H62a8 8 0 0 1-8-8V24a8 8 0 0 1 8-8Z" />
@@ -54,7 +54,7 @@ export function SignIn() {
       <div className="flex w-full flex-col gap-2">
         <button type="button" onClick={() => void signIn()} className="btn btn-primary w-full">
           {/* Google's mark keeps its own colors, so it sits on white inside the azure button. */}
-          <span className="grid size-6 place-items-center rounded-full bg-white">
+          <span className="bg-google-surface grid size-6 place-items-center rounded-full">
             <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
               <path
                 fill="#EA4335"

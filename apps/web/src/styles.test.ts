@@ -58,7 +58,7 @@ describe.each(Object.entries(themes))('token contrast, %s theme', (_name, theme)
 });
 
 it('loads no font from Google', () => {
-  for (const file of ['../index.html', '../vite.config.ts']) {
+  for (const file of ['../index.html', '../vite.config.ts', './styles.css']) {
     const source = readFileSync(join(import.meta.dirname, file), 'utf8');
     expect(source).not.toMatch(/fonts\.(googleapis|gstatic)/);
   }
