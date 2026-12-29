@@ -1,9 +1,10 @@
 import { noteHeading, type Note } from '@notes/shared';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
+import { useIsWide } from '../../ui/useIsWide';
 import { loadEditor } from './loadEditor';
 
-/** The card's title button (opens the note) and the expand chevron. */
+/** The card's title button (opens the note) and, on desktop, the expand chevron. */
 export function NoteCardHeader({
   note,
   heading,
@@ -20,6 +21,7 @@ export function NoteCardHeader({
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
+  const wide = useIsWide();
   return (
     <div className="flex items-start gap-1">
       <button
@@ -31,29 +33,31 @@ export function NoteCardHeader({
       >
         <span
           dir="auto"
-          className={`block text-[1.0625rem] leading-relaxed break-words whitespace-pre-wrap ${
+          className={`block text-[1.0625rem] leading-relaxed wrap-anywhere whitespace-pre-wrap ${
             note.status === 'done' || heading.fallback ? 'text-muted' : 'font-semibold'
           } ${heading.fallback ? 'truncate' : ''}`}
         >
           {heading.text}
         </span>
       </button>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={expanded ? detailsId : undefined}
-        aria-label={t(expanded ? 'notes.collapse' : 'notes.expand')}
-        onClick={onToggle}
-        className="-my-2 -me-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted"
-      >
-        <span
-          className={`motion-safe:transition-transform motion-safe:duration-150 ${
-            expanded ? 'rotate-180' : ''
-          }`}
+      {wide && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={expanded ? detailsId : undefined}
+          aria-label={t(expanded ? 'notes.collapse' : 'notes.expand')}
+          onClick={onToggle}
+          className="-my-2 -me-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted"
         >
-          <Icon name="chevron" size={20} />
-        </span>
-      </button>
+          <span
+            className={`motion-safe:transition-transform motion-safe:duration-150 ${
+              expanded ? 'rotate-180' : ''
+            }`}
+          >
+            <Icon name="chevron" size={20} />
+          </span>
+        </button>
+      )}
     </div>
   );
 }

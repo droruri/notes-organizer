@@ -101,6 +101,8 @@
       "noMatch": "No category by that name. You can create it in the form.",
       "suggested": "Suggested"
     },
+    "moreTags_one": "{{count}} more tag",
+    "moreTags_other": "{{count}} more tags",
     "expand": "Expand",
     "collapse": "Collapse",
     "created": "Created",

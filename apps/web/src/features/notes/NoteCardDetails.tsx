@@ -12,6 +12,7 @@ export function NoteCardDetails({
   note,
   taxonomy,
   showBody,
+  showTags = true,
   id,
   onToggleItem,
   togglePending = false,
@@ -19,6 +20,8 @@ export function NoteCardDetails({
   note: Note;
   taxonomy: Taxonomy;
   showBody: boolean;
+  /** `false` where `NoteLabels` already lists the tags. */
+  showTags?: boolean;
   id: string;
   onToggleItem?: ((note: Note, index: number) => void) | undefined;
   togglePending?: boolean;
@@ -78,7 +81,7 @@ export function NoteCardDetails({
           <span className="pill">{t(`notes.importanceValues.${note.importance}`)}</span>
         )}
         <UnreadLinkChips links={note.unreadLinks} />
-        {tags.map((tag) => (
+        {(showTags ? tags : []).map((tag) => (
           <span key={tag.id} className={`tag-box ${tag.deleted ? 'line-through opacity-60' : ''}`}>
             {tag.name}
           </span>

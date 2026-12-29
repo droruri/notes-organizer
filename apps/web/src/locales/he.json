@@ -101,6 +101,9 @@
       "noMatch": "אין קטגוריה בשם הזה. אפשר ליצור אותה בטופס.",
       "suggested": "הוצע"
     },
+    "moreTags_one": "עוד תגית אחת",
+    "moreTags_two": "עוד שתי תגיות",
+    "moreTags_other": "עוד {{count}} תגיות",
     "expand": "הרחבה",
     "collapse": "כיווץ",
     "created": "נוצר",

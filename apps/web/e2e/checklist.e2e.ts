@@ -13,11 +13,16 @@ for (const [label, viewport] of [
     await page.getByRole('button', { name: /הפיכה לרשימה/ }).click();
     await page.getByRole('button', { name: 'שמירה', exact: true }).click();
     const card = noteCards(page, head);
-    await card.getByRole('button', { name: 'הרחבה' }).click();
-    await card.getByRole('checkbox', { name: 'חלב' }).click();
-    await expect(card.getByRole('checkbox', { name: 'חלב' })).toBeChecked();
-    await card.getByRole('checkbox', { name: 'להתקשר לדן' }).click();
-    await expect(card.getByRole('checkbox', { name: 'להתקשר לדן' })).toBeChecked();
+    // Desktop ticks in the expanded card; phone cards have no arrow, so they tick in the note.
+    const wide = viewport.width >= 1024;
+    if (wide) await card.getByRole('button', { name: 'הרחבה' }).click();
+    else await card.getByText(head).click();
+    const boxes = wide ? card : page;
+    await boxes.getByRole('checkbox', { name: 'חלב' }).click();
+    await expect(boxes.getByRole('checkbox', { name: 'חלב' })).toBeChecked();
+    await boxes.getByRole('checkbox', { name: 'להתקשר לדן' }).click();
+    await expect(boxes.getByRole('checkbox', { name: 'להתקשר לדן' })).toBeChecked();
+    if (!wide) await page.getByRole('button', { name: 'חזרה' }).click();
     await expect(card.getByText('2/4')).toBeVisible();
     await page.reload();
     await expect(noteCards(page, head).getByText('2/4')).toBeVisible();

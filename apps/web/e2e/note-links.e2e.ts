@@ -59,7 +59,8 @@ for (const [name, viewport] of [
 }
 
 test.describe('expanded card', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  // Only desktop cards expand.
+  test.use({ viewport: { width: 1280, height: 800 } });
   test('link shown in expanded list card', async ({ page }) => {
     const tag = unique('כרטיס');
     await makeNote(page, `ראה ${URL_}.`, tag);
