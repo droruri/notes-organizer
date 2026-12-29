@@ -128,7 +128,7 @@ export const NoteList = memo(function NoteList({
   }
   return (
     <ul
-      data-testid="note-list"
+      data-testid={compact ? undefined : 'note-list'}
       className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}
     >
       {notes

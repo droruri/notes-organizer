@@ -19,10 +19,10 @@ export async function composeNote(page: Page, body: string) {
   await expect(page.getByRole('textbox', { name: 'טקסט' })).toHaveValue(body);
 }
 
-/** The notes in `NoteList` (not the outbox's), by a hook that does not depend on styling. */
+/** The note cards in `NoteList` (not the outbox's, not compact rows), by a hook that does not depend on styling. */
 export const NOTE_CARDS = '[data-testid="note-list"] > li';
 
-/** The note cards or compact rows, optionally only those that contain `text`. */
+/** The note cards, optionally only those that contain `text`. */
 export const noteCards = (page: Page, text?: string | RegExp) =>
   page.locator(NOTE_CARDS, text === undefined ? {} : { hasText: text });
 
