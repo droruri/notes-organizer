@@ -11,6 +11,7 @@ import { dueNowCount, todayGroups } from '../notes/todayGroups';
 import { Loading } from '../../ui/Loading';
 import { OverlayFallback } from '../../ui/OverlayFallback';
 import { Sheet } from '../../ui/Sheet';
+import { pushWithTransition } from '../../ui/viewTransition';
 import { AppMenu } from './AppMenu';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
@@ -62,6 +63,11 @@ export function Screens() {
     const options = { replace: moreOpen };
     if (id === 'notes') void navigate(ROUTES.notes, options);
     else if (id === 'today') void navigate(todayPath, options);
+    // Keeps the list's `?view=` / `?tag=`, so closing the new note returns to the same list.
+    else if (id === 'compose')
+      pushWithTransition(
+        () => void navigate({ pathname: ROUTES.compose, search: params.toString() }, options),
+      );
     else if (id === 'chat') void navigate(ROUTES.chat, options);
     else if (id === 'workspaces') setPicking(true);
     else if (id === 'more') setMoreOpen(true);
