@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique, openMenu } from './helpers';
+import { composeNote, noteCards, openMenu, signIn, unique } from './helpers';
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -57,11 +57,11 @@ test('open a note → back returns to the list; save → view → back does not 
   await composeNote(page, body);
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
-  await page.getByText(body).first().click();
+  await noteCards(page).getByText(body).click();
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]+$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await page.getByText(body).first().click();
+  await noteCards(page).getByText(body).click();
   await page.getByRole('button', { name: 'עריכה', exact: true }).click();
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]+\/edit$/);
   await page.getByRole('button', { name: 'שמירה' }).click();
@@ -87,7 +87,7 @@ test('chat → open a note → back returns to the list', async ({ page }) => {
   await composeNote(page, body);
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
-  await page.getByText(body).first().click();
+  await noteCards(page).getByText(body).click();
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]+$/);
   const id = page.url().match(/\/notes\/([0-9a-f-]+)$/)?.[1];
   if (!id) throw new Error(`no note id in url: ${page.url()}`);
