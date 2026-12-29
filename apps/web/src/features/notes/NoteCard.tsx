@@ -1,17 +1,13 @@
-import {
-  noteHeading,
-  statusClass,
-  type Category,
-  type Note,
-  type NoteStatus,
-  type Taxonomy,
-} from '@notes/shared';
+import { noteHeading, statusClass, type Note, type NoteStatus, type Taxonomy } from '@notes/shared';
 import { memo, useId, useState } from 'react';
+import { useIsWide } from '../../ui/useIsWide';
 import { checklistProgress } from './checklist';
 import { SnoozeSheet } from './SnoozeSheet';
+import { NoteCardActions } from './NoteCardActions';
 import { NoteCardDetails } from './NoteCardDetails';
 import { NoteCardHeader } from './NoteCardHeader';
 import { NoteCardMeta } from './NoteCardMeta';
+import { NoteLabels } from './NoteLabels';
 
 export const NoteCard = memo(function NoteCard({
   note,
@@ -31,7 +27,7 @@ export const NoteCard = memo(function NoteCard({
   note: Note;
   taxonomy: Taxonomy;
   /** This note's categories, in taxonomy order (built once per list by `NoteList`). */
-  categories: Category[];
+  categories: Taxonomy['categories'];
   today: string;
   onOpen: (note: Note) => void;
   onStatus: (note: Note, status: NoteStatus | null) => void;
@@ -51,6 +47,8 @@ export const NoteCard = memo(function NoteCard({
   fresh?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // Phone cards have no expand arrow; a tap opens the note.
+  const open = useIsWide() && expanded;
   const [snoozing, setSnoozing] = useState(false);
   const detailsId = useId();
   const heading = noteHeading(note);
@@ -58,7 +56,7 @@ export const NoteCard = memo(function NoteCard({
   return (
     <li
       aria-current={selected ? 'true' : undefined}
-      className={`card slip [contain-intrinsic-size:auto_9rem] [content-visibility:auto] ${statusClass(note.status)} flex flex-col gap-3 p-4 ps-5 ${selected ? 'ring-2 ring-accent-ink' : ''} ${fresh ? 'note-fresh' : ''}`}
+      className={`card slip [contain-intrinsic-size:auto_9rem] [content-visibility:auto] ${statusClass(note.status)} flex min-w-0 flex-col gap-2 p-3 ps-4 lg:p-4 lg:ps-5 ${selected ? 'bg-surface-hover' : ''} ${fresh ? 'note-fresh' : ''}`}
     >
       <NoteCardHeader
         note={note}
@@ -67,18 +65,6 @@ export const NoteCard = memo(function NoteCard({
         detailsId={detailsId}
         onOpen={onOpen}
         onToggle={() => setExpanded((v) => !v)}
-      />
-      <NoteCardMeta
-        note={note}
-        categories={categories}
-        today={today}
-        onStatus={onStatus}
-        hiddenStatuses={hiddenStatuses}
-        statusPending={statusPending}
-        workspaceName={workspaceName}
-        canSnooze={Boolean(onSnooze)}
-        progress={progress}
-        onSnoozeClick={() => setSnoozing(true)}
       />
       {snoozing && onSnooze && (
         <SnoozeSheet
@@ -91,16 +77,28 @@ export const NoteCard = memo(function NoteCard({
           }}
         />
       )}
-      {expanded ? (
+      {open && (
         <NoteCardDetails
           note={note}
           taxonomy={taxonomy}
           showBody={!heading.fallback || progress !== null}
+          showTags={false}
           id={detailsId}
           onToggleItem={onToggleItem}
           togglePending={statusPending}
         />
-      ) : null}
+      )}
+      <NoteCardMeta note={note} today={today} workspaceName={workspaceName} progress={progress} />
+      <NoteCardActions
+        note={note}
+        today={today}
+        onStatus={onStatus}
+        hiddenStatuses={hiddenStatuses}
+        statusPending={statusPending}
+        canSnooze={Boolean(onSnooze)}
+        onSnoozeClick={() => setSnoozing(true)}
+      />
+      <NoteLabels note={note} categories={categories} tagLimit={open ? undefined : 2} />
     </li>
   );
 });

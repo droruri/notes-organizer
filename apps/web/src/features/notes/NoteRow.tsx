@@ -13,22 +13,7 @@ import { useOnline } from '../offline/useOnline';
 import { checklistProgress } from './checklist';
 import { formatDate } from './formatDate';
 import { loadEditor } from './loadEditor';
-
-/** The status mark: a different shape per status, so color is never the only cue. */
-function statusMark(status: 'todo' | 'in_progress' | 'done') {
-  if (status === 'done') {
-    return (
-      <span className="grid size-6 place-items-center rounded-full bg-ok text-bg">
-        <Icon name="check" size={14} />
-      </span>
-    );
-  }
-  return (
-    <span className="grid size-6 place-items-center rounded-full border-2 border-muted">
-      {status === 'in_progress' && <span className="size-2.5 rounded-full bg-accent" />}
-    </span>
-  );
-}
+import { StatusMark } from './StatusMark';
 
 /** One compact 44px line per note; the card's sibling for dense lists. */
 export const NoteRow = memo(function NoteRow({
@@ -61,7 +46,7 @@ export const NoteRow = memo(function NoteRow({
   return (
     <li
       aria-current={selected ? 'true' : undefined}
-      className={`@container flex min-h-11 items-center gap-1 ps-1 pe-3 [contain-intrinsic-size:auto_2.75rem] [content-visibility:auto] ${selected ? 'bg-accent-soft' : ''}`}
+      className={`@container flex min-h-11 items-center gap-1 ps-1 pe-3 [contain-intrinsic-size:auto_2.75rem] [content-visibility:auto] ${selected ? 'bg-surface-hover' : ''}`}
     >
       {tracked !== null ? (
         <button
@@ -74,7 +59,7 @@ export const NoteRow = memo(function NoteRow({
           onClick={() => onStatus(note, nextStatus(tracked, hiddenStatuses))}
           className="flex size-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50"
         >
-          {statusMark(tracked)}
+          <StatusMark status={tracked} />
         </button>
       ) : note.status === 'draft' ? (
         <span className="pill ms-2 shrink-0">{t('notes.status.draft')}</span>
@@ -116,20 +101,14 @@ export const NoteRow = memo(function NoteRow({
         </span>
       )}
       {category && (
-        <>
-          <span
-            data-color={category.color}
-            className={`cat-pill size-2.5 min-h-0 shrink-0 border-0 bg-(--cat-ink,var(--muted)) p-0 @lg:hidden ${category.deleted ? 'opacity-60' : ''}`}
-          >
-            <span className="sr-only">{category.name}</span>
+        <span
+          data-color={category.color}
+          className={`cat-pill max-w-24 min-w-0 @lg:max-w-40 ${category.deleted ? 'line-through opacity-60' : ''}`}
+        >
+          <span dir="auto" className="truncate">
+            {category.name}
           </span>
-          <span
-            data-color={category.color}
-            className={`cat-pill max-w-40 min-w-0 @max-lg:hidden ${category.deleted ? 'line-through opacity-60' : ''}`}
-          >
-            <span className="truncate">{category.name}</span>
-          </span>
-        </>
+        </span>
       )}
     </li>
   );

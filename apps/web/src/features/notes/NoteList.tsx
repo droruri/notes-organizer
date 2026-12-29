@@ -1,4 +1,4 @@
-import type { Category, Note, NoteStatus, Taxonomy } from '@notes/shared';
+import type { Note, NoteStatus, Taxonomy } from '@notes/shared';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Section } from '../../ui/Section';
@@ -9,12 +9,13 @@ import { NoteRow } from './NoteRow';
 import { useFreshIds } from './useFreshIds';
 import { usePaging } from './usePaging';
 
-type CategoryOrder = Map<string, { c: Category; i: number }>;
+type NoteCategory = Taxonomy['categories'][number];
+type CategoryOrder = Map<string, { c: NoteCategory; i: number }>;
 
 // Per note, the categories in taxonomy order. Cached per note object and per category map, so a
 // card keeps the same `categories` array while its note and the taxonomy are unchanged.
-const categoriesCache = new WeakMap<Note, { order: CategoryOrder; cats: Category[] }>();
-function noteCategories(note: Note, order: CategoryOrder): Category[] {
+const categoriesCache = new WeakMap<Note, { order: CategoryOrder; cats: NoteCategory[] }>();
+function noteCategories(note: Note, order: CategoryOrder): NoteCategory[] {
   const hit = categoriesCache.get(note);
   if (hit && hit.order === order) return hit.cats;
   const cats = [...new Set(note.categoryIds)]
@@ -129,7 +130,11 @@ export const NoteList = memo(function NoteList({
   return (
     <ul
       data-testid={compact ? undefined : 'note-list'}
-      className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}
+      className={
+        compact
+          ? 'card flex flex-col divide-y divide-line p-0'
+          : 'grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-3'
+      }
     >
       {notes
         .slice(0, shown)
@@ -165,7 +170,7 @@ export const NoteList = memo(function NoteList({
             />
           ),
         )}
-      {more && <li ref={sentinel} aria-hidden className="h-px" />}
+      {more && <li ref={sentinel} aria-hidden className="col-span-full h-px" />}
     </ul>
   );
 });

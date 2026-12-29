@@ -16,7 +16,7 @@ for (const [label, viewport] of [
     const note = (await (await drafted).json()).note;
     await page.getByRole('button', { name: 'שמירה', exact: true }).click();
     const card = noteCards(page, body);
-    await expect(card.locator('.pill-dot', { hasText: 'לביצוע' })).toBeVisible();
+    await expect(card.getByRole('button', { name: /^לביצוע — / })).toBeVisible();
 
     const part = {
       type: 'data-actions',
@@ -59,7 +59,7 @@ for (const [label, viewport] of [
     if (viewport.width >= 1024) await expect(chat).toBeHidden();
     await page.getByRole('button', { name: /^הושלם \(\d+\)$/ }).click();
     const done = noteCards(page, body);
-    await expect(done.locator('.pill-dot', { hasText: 'הושלם' })).toBeVisible();
+    await expect(done.getByRole('button', { name: /^הושלם — / })).toBeVisible();
     await page.screenshot({ path: `/tmp/e2e-shots/list-${label}.png` });
 
     // Clean up: delete the note through the UI.

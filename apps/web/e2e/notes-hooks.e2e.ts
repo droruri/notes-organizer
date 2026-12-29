@@ -35,7 +35,9 @@ test('notes hooks: list, create, edit, status, delete+undo, re-analyze', async (
   await noteCards(page, edited)
     .getByRole('button', { name: /העבר ל/ })
     .click();
-  await expect(noteCards(page, edited).locator('.pill-dot').first()).not.toHaveText('לביצוע');
+  await expect(
+    noteCards(page, edited).getByRole('button', { name: /העבר ל/ }),
+  ).not.toHaveAccessibleName(/^לביצוע —/);
   await page.screenshot({ path: '/tmp/e2e-shots/hooks-status.png' });
 
   // re-analyze in editor

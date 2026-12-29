@@ -117,6 +117,6 @@ describe('NoteRow', () => {
   it('announces an overdue date and shows the first category as text', () => {
     row(note({ dueDate: '2026-10-01', categoryIds: [cat.id] }), { categories: [cat] });
     expect(screen.getByText(/Overdue/).className).toContain('sr-only');
-    expect(screen.getAllByText('Home')).toHaveLength(2);
+    expect(screen.getByText('Home').className).not.toContain('sr-only');
   });
 });
