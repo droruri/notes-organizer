@@ -118,7 +118,7 @@ export function ImportReview({
         excluded={excludedTags}
         onChange={setExcludedTags}
       />
-      <fieldset className="flex flex-col gap-2.5">
+      <fieldset className="flex min-w-0 flex-col gap-2.5">
         <legend className="mb-2 text-sm font-medium text-muted">{t('import.notes')}</legend>
         {rows.length === 0 && <p className="text-muted">{t('import.none')}</p>}
         {rows.length > 0 && (

@@ -29,7 +29,7 @@ export function ImportRow({
         className="check mt-1 shrink-0"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span dir="auto" className="break-words whitespace-pre-wrap">
+        <span dir="auto" className="wrap-anywhere whitespace-pre-wrap">
           {row.body}
         </span>
         {row.suggestion.unreadLinks.length > 0 && (
