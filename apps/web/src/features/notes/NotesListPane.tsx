@@ -24,7 +24,7 @@ import { NotesFilterBar } from './NotesFilterBar';
 import { PendingOutbox } from './PendingOutbox';
 import { SearchStatus } from './SearchStatus';
 import { useQuickActions } from './useQuickActions';
-import { ViewSwitch } from './ViewSwitch';
+import { ViewRow } from './ViewRow';
 import { todayCount } from './todayGroups';
 import type { useNoteCardActions } from './useNoteCardActions';
 import type { useNoteListState } from './useNoteListState';
@@ -35,6 +35,10 @@ function sameFilter(a: NoteFilter, b: NoteFilter): boolean {
     JSON.stringify(Object.entries(f).sort(([x], [y]) => x.localeCompare(y)));
   return canon(a) === canon(b);
 }
+
+/** No search text, and only the workspace's default filter. */
+const isUntouched = (filter: NoteFilter, workspace: Workspace | undefined) =>
+  filter.text === '' && sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
 
 /** The list pane: header, filters, view switch and the list (or today / board) itself. */
 export function NotesListPane({
@@ -90,10 +94,7 @@ export function NotesListPane({
   const hiddenStatuses =
     settings?.noteForm.status.hiddenValues ?? DEFAULT_NOTE_FORM.status.hiddenValues;
   const { quickActions, quickHandlers } = useQuickActions(settings, onWorkspaces, open);
-  const showContinue =
-    view === 'list' &&
-    filter.text === '' &&
-    sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
+  const showContinue = view === 'list' && isUntouched(filter, workspace);
   const waiting = !online && outbox.length > 0 && (
     <PendingOutbox entries={outbox} onDelete={deleteQueued} />
   );
@@ -152,7 +153,15 @@ export function NotesListPane({
           onOpenAll={() => setFiltersOpen(true)}
         />
       )}
-      {!todayMode && <ViewSwitch view={view} />}
+      {!todayMode && (
+        <ViewRow
+          view={view}
+          notes={visible}
+          taxonomy={taxonomy}
+          taxonomyReady={taxonomyReady}
+          workspaces={workspaces}
+        />
+      )}
       {saveSort.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
       {editWorkspace.isError && <Notice tone="danger">{t('notes.error')}</Notice>}
       {waiting}

@@ -17,7 +17,7 @@ the user reviews the **draft** and submits it.
 text and voice notes · Claude draft → review → submit · link previews and in-app video ·
 status steps · notes list with free-text search, filters and a saved sort · chat agent (read
 questions + propose-only taxonomy changes) · import of old notes · offline outbox ·
-Web Share Target · Android app via TWA · hosted deploy · Web Push reminders (due-date morning, remind-at time, snooze return).
+Web Share Target · Android app via TWA · hosted deploy · Web Push reminders (due-date morning, remind-at time, snooze return) · export of the shown notes as text (copy or `.md` file).
 
 **Not in v1:** email/password sign-in · persisted chat history · sharing notes between users · notifications other than Web Push reminders.
 
@@ -345,6 +345,14 @@ and Re-analyze are the safety net.
   (categories, tags, status, importance, urgency, created and due date ranges, "Links not read";
   deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), a Comfortable / Compact density choice next to it (saved on the device in `localStorage` key `listDensity`, so it works offline; a missing or invalid value is Comfortable), list of `NoteCard`s (or `NoteRow`s when Compact) (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
   add-note button (text / record), chat button. Drafts sit at the top with a "draft" badge.
+- **Export:** a button next to the List / Board switch (not in Today) opens a sheet with the note
+  count and size, **Copy text** and **Download file** (`notes-YYYY-MM-DD.md`). It holds exactly the
+  notes shown (filter, search, sort, workspace; on the board, column by column without drafts and
+  status-less notes), as they were when the sheet opened; notes still queued offline are not
+  included. The text is built in the web app (`features/notes/exportNotes.ts`): fixed English field
+  names, category / tag / workspace names instead of ids, one `<note>` block per note marked as
+  data, not instructions. The app sends it nowhere; the sheet warns that whoever gets the text can
+  read the notes.
 - **Board view:** `/?view=board` (any other `view` value is the list; `today` is Today) shows the
   list's filtered, sorted notes by status. A List / Board `Segmented` under the search block
   switches with `replace`; it is hidden in Today. `BoardList` drops drafts and status-less notes
