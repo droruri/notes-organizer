@@ -24,14 +24,25 @@ for (const [label, viewport] of [
     await page.setViewportSize(viewport);
     await signIn(page);
     const ws = unique('badge');
+    // Switched to at the end. Not the default workspace: other specs' notes, and those of every
+    // deleted workspace, end up there, so its due count is anyone's guess.
+    const empty = unique('empty');
     await openWorkspaces(page);
     const dialog = page.getByRole('dialog', { name: 'מרחבי עבודה' });
-    await dialog.getByRole('textbox', { name: 'שם מרחב חדש' }).fill(ws);
-    await dialog.getByRole('button', { name: 'הוספה' }).click();
-    await dialog.getByRole('radio', { name: ws }).click();
-    await expect(page.getByRole('heading', { name: ws, exact: true })).toBeVisible();
+    const created: string[] = [];
 
     try {
+      for (const name of [empty, ws]) {
+        await dialog.getByRole('textbox', { name: 'שם מרחב חדש' }).fill(name);
+        await dialog.getByRole('button', { name: 'הוספה' }).click();
+        await expect(dialog.getByRole('radio', { name })).toBeVisible();
+        created.push(name);
+        // The field clears after the save; filling the next name before that would lose it.
+        await expect(dialog.getByRole('textbox', { name: 'שם מרחב חדש' })).toHaveValue('');
+      }
+      await dialog.getByRole('radio', { name: ws }).click();
+      await expect(page.getByRole('heading', { name: ws, exact: true })).toBeVisible();
+
       const today = page.getByRole('button', { name: /^היום/ });
       await expect(today).toHaveAccessibleName('היום');
 
@@ -49,23 +60,19 @@ for (const [label, viewport] of [
       await expect(today).toHaveAccessibleName('היום, משימה אחת');
 
       await openWorkspaces(page);
-      const other = page
-        .getByRole('dialog', { name: 'מרחבי עבודה' })
-        .getByRole('radio')
-        .filter({ hasNotText: ws })
-        .first();
-      await other.click();
-      await expect(page.getByRole('dialog', { name: 'מרחבי עבודה' })).toBeHidden();
-      await expect(page.getByRole('heading', { name: ws, exact: true })).toHaveCount(0);
-      await expect(today).not.toHaveAccessibleName('היום, משימה אחת');
+      await dialog.getByRole('radio', { name: empty }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole('heading', { name: empty, exact: true })).toBeVisible();
+      await expect(today).toHaveAccessibleName('היום');
     } finally {
-      // Delete the workspace so later specs still see a single one, even when an assertion failed.
-      await openWorkspaces(page);
-      const wsDialog = page.getByRole('dialog', { name: 'מרחבי עבודה' });
-      await wsDialog.getByRole('button', { name: `פעולות עבור ${ws}` }).click();
-      await wsDialog.getByRole('button', { name: 'מחיקה' }).click();
-      await wsDialog.getByRole('button', { name: 'מחיקה' }).click();
-      await expect(wsDialog.getByRole('radio', { name: ws })).toHaveCount(0);
+      // Delete the workspaces so later specs still see a single one, even when an assertion failed.
+      if (!(await dialog.isVisible())) await openWorkspaces(page);
+      for (const name of created) {
+        await dialog.getByRole('button', { name: `פעולות עבור ${name}` }).click();
+        await dialog.getByRole('button', { name: 'מחיקה' }).click();
+        await dialog.getByRole('button', { name: 'מחיקה' }).click();
+        await expect(dialog.getByRole('radio', { name })).toHaveCount(0);
+      }
     }
   });
 }
