@@ -100,13 +100,19 @@ export async function seedNote(
     today,
     locale: 'he',
   });
-  await api('patch', `/notes/${note.id}`, {
-    status: 'todo',
-    newCategories: [],
-    newTags: [],
-    ...edit,
-  });
-  // A draft can only be submitted as `todo`.
-  if (status) await api('patch', `/notes/${note.id}`, { status });
+  try {
+    await api('patch', `/notes/${note.id}`, {
+      status: 'todo',
+      newCategories: [],
+      newTags: [],
+      ...edit,
+    });
+    // A draft can only be submitted as `todo`.
+    if (status) await api('patch', `/notes/${note.id}`, { status });
+  } catch (error) {
+    // Don't leave a half-seeded note behind in the shared test DB.
+    await api('delete', `/notes/${note.id}`);
+    throw error;
+  }
   return String(note.id);
 }

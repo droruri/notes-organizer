@@ -63,18 +63,21 @@ async function withCard(page: Page, run: (title: string, category: string) => Pr
   const api = await apiAs(page);
   const title = unique('card');
   const name = unique('cat');
-  const category = await seedCategory(api, name);
-  const id = await seedNote(api, '- [ ] first item\n- [ ] second item', {
-    title,
-    categoryIds: [category.id],
-    tagIds: category.tagIds,
-  });
+  let category: Awaited<ReturnType<typeof seedCategory>> | undefined;
+  let id: string | undefined;
   try {
+    category = await seedCategory(api, name);
+    id = await seedNote(api, '- [ ] first item\n- [ ] second item', {
+      title,
+      categoryIds: [category.id],
+      tagIds: category.tagIds,
+    });
     await page.goto('/?view=board');
     await run(title, name);
   } finally {
-    await api('delete', `/notes/${id}`);
-    await api('delete', `/categories/${category.id}`);
+    // Clean up whatever got created, even when seeding itself failed part-way.
+    if (id) await api('delete', `/notes/${id}`);
+    if (category) await api('delete', `/categories/${category.id}`);
   }
 }
 
@@ -120,6 +123,11 @@ test.describe('desktop cards', () => {
       const todo = cardIn(page, 'לביצוע', title);
       await expect(todo.getByText(category)).toBeVisible();
       await expect(todo.getByText('+1')).toBeVisible();
+      // A card fills its column: it is not split into two side-by-side cards.
+      const cardWidth = (await todo.boundingBox())?.width ?? -1;
+      const columnWidth =
+        (await page.getByRole('region', { name: 'לביצוע' }).boundingBox())?.width ?? -1;
+      expect(Math.abs(cardWidth - columnWidth)).toBeLessThanOrEqual(2);
       await todo.getByRole('button', { name: 'הרחבה' }).click();
       await expect(todo.getByText('gamma')).toBeVisible();
       await todo.getByRole('checkbox').first().click();
@@ -138,10 +146,11 @@ test.describe('desktop cards', () => {
 
   test('Compact density gives one-line rows on the board', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('listDensity', 'compact'));
-    await withCard(page, async (title) => {
+    await withCard(page, async (title, category) => {
       const row = cardIn(page, 'לביצוע', title);
       await expect(row).toBeVisible();
       expect((await row.boundingBox())?.height).toBeLessThanOrEqual(48);
+      await expect(row.getByText(category)).toBeVisible();
       await expect(row.getByRole('button', { name: 'הרחבה' })).toHaveCount(0);
     });
   });
