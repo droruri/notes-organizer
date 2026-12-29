@@ -1,15 +1,19 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Note, NoteStatus } from '@notes/shared';
 import { i18n } from '../../lib/i18n';
 import { BoardList } from './BoardList';
+import { setDensity } from './density';
 
 vi.mock('../offline/syncStatus', () => ({ useNotesSync: vi.fn(() => ({})) }));
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setDensity('comfortable');
+});
 
 const note = (n: number, status: NoteStatus | null): Note => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,
@@ -89,5 +93,48 @@ describe('BoardList', () => {
     );
     expect(screen.getByRole('region', { name: 'Done' }).className).toContain('flex');
     expect(screen.getByRole('region', { name: 'To do' }).className).toContain('hidden');
+  });
+
+  it('shows note cards with their category and tags in the columns', () => {
+    const category = {
+      id: '00000000-0000-4000-b000-000000000001',
+      name: 'Home',
+      color: 'blue' as const,
+      importance: null,
+      pinned: false,
+      deleted: false,
+      tags: [
+        {
+          id: '00000000-0000-4000-c000-000000000001',
+          name: 'garden',
+          categoryId: '00000000-0000-4000-b000-000000000001',
+          deleted: false,
+        },
+      ],
+    };
+    render(
+      <BoardList
+        {...props}
+        taxonomy={{ categories: [category] }}
+        visible={[
+          {
+            ...note(1, 'todo'),
+            categoryIds: [category.id],
+            tagIds: [category.tags[0]?.id ?? ''],
+          },
+        ]}
+      />,
+    );
+    const column = within(screen.getByRole('region', { name: 'To do' }));
+    column.getByTestId('note-list');
+    column.getByText('Home');
+    column.getByText('garden');
+  });
+
+  it('gives rows in compact density', () => {
+    setDensity('compact');
+    render(<BoardList {...props} visible={[note(1, 'todo')]} />);
+    expect(screen.queryByTestId('note-list')).toBeNull();
+    screen.getByText('Note 1');
   });
 });

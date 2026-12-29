@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Note } from '@notes/shared';
 import { i18n } from '../../lib/i18n';
 import { useNotesSync, type SyncState } from '../offline/syncStatus';
+import { setDensity } from './density';
 import { NoteList } from './NoteList';
 
 vi.mock('../offline/syncStatus', () => ({ useNotesSync: vi.fn(() => ({})) }));
@@ -10,7 +11,10 @@ vi.mock('../offline/syncStatus', () => ({ useNotesSync: vi.fn(() => ({})) }));
 beforeEach(async () => {
   await i18n.changeLanguage('en');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setDensity('comfortable');
+});
 
 const props = {
   notes: [],
@@ -22,7 +26,7 @@ const props = {
 };
 
 describe('NoteList density', () => {
-  it('renders rows instead of cards when compact is forced', () => {
+  it('renders rows instead of cards in compact density', () => {
     const n = {
       id: '00000000-0000-4000-8000-000000000001',
       clientId: '00000000-0000-4000-9000-000000000001',
@@ -49,7 +53,8 @@ describe('NoteList density', () => {
     expect(screen.queryByRole('button', { name: 'Expand' })).not.toBeNull();
     // The E2E specs find note cards by this hook (e2e/helpers.ts). Compact rows have no hook.
     expect(screen.getByTestId('note-list').children).toHaveLength(1);
-    rerender(<NoteList {...props} notes={[n]} filtered={false} compact />);
+    act(() => setDensity('compact'));
+    rerender(<NoteList {...props} notes={[n]} filtered={false} />);
     expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull();
     screen.getByRole('button', { name: /move to/ });
     expect(screen.queryByTestId('note-list')).toBeNull();

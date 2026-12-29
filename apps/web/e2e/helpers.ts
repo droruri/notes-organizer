@@ -59,3 +59,60 @@ export async function loadOfflineChunks(page: Page) {
     ['/src/features/notes/NoteEditor.tsx', '/src/features/offline/OutboxDialog.tsx'],
   );
 }
+
+/** Calls the API as the signed-in page's user. */
+export async function apiAs(page: Page) {
+  const token = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+    return String(JSON.parse(localStorage.getItem(key ?? '') ?? '{}').access_token);
+  });
+  const base = `http://localhost:${process.env.E2E_API_PORT || '3000'}`;
+  return async (method: 'post' | 'patch' | 'delete', path: string, data?: object) => {
+    const res = await page.request[method](`${base}${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+      ...(data && { data }),
+    });
+    expect(res.ok(), `${method} ${path}: ${res.status()}`).toBeTruthy();
+    return res.status() === 204 ? undefined : res.json();
+  };
+}
+
+/** A category with three tags, for cards that overflow the two-tag limit. */
+export async function seedCategory(api: Awaited<ReturnType<typeof apiAs>>, name: string) {
+  const category = await api('post', '/categories', { name });
+  const tagIds: string[] = [];
+  for (const tag of ['alpha', 'beta', 'gamma']) {
+    tagIds.push((await api('post', `/categories/${category.id}/tags`, { name: tag })).id);
+  }
+  return { id: String(category.id), tagIds };
+}
+
+/** Creates a note (the fake AI drafts it), submits it with `edit`, then moves it to `status`. */
+export async function seedNote(
+  api: Awaited<ReturnType<typeof apiAs>>,
+  body: string,
+  { status, ...edit }: { status?: 'in_progress' | 'done'; [field: string]: unknown },
+): Promise<string> {
+  const today = new Date().toLocaleDateString('en-CA');
+  const { note } = await api('post', '/notes', {
+    body,
+    clientId: crypto.randomUUID(),
+    today,
+    locale: 'he',
+  });
+  try {
+    await api('patch', `/notes/${note.id}`, {
+      status: 'todo',
+      newCategories: [],
+      newTags: [],
+      ...edit,
+    });
+    // A draft can only be submitted as `todo`.
+    if (status) await api('patch', `/notes/${note.id}`, { status });
+  } catch (error) {
+    // Don't leave a half-seeded note behind in the shared test DB.
+    await api('delete', `/notes/${note.id}`);
+    throw error;
+  }
+  return String(note.id);
+}

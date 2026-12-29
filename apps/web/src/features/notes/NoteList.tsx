@@ -41,7 +41,6 @@ export const NoteList = memo(function NoteList({
   workspaceNames,
   selectedId,
   foldDone = false,
-  compact: forceCompact = false,
 }: {
   notes: Note[];
   /** Notes exist, but the filter hides all of them. */
@@ -63,11 +62,9 @@ export const NoteList = memo(function NoteList({
   selectedId?: string | undefined;
   /** Put done notes behind one closed "Done (N)" row after the open ones. */
   foldDone?: boolean;
-  /** Render rows whatever the saved density is (the board uses this). */
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const compact = useDensity() === 'compact' || forceCompact;
+  const compact = useDensity() === 'compact';
   const freshIds = useFreshIds();
   const split = useMemo(() => {
     if (!foldDone) return null;
@@ -102,7 +99,6 @@ export const NoteList = memo(function NoteList({
           statusPendingId={statusPendingId}
           workspaceNames={workspaceNames}
           selectedId={selectedId}
-          compact={forceCompact}
         />
         <Section title={t('notes.status.done')} count={split.done.length} collapsible>
           <NoteList
@@ -118,7 +114,6 @@ export const NoteList = memo(function NoteList({
             statusPendingId={statusPendingId}
             workspaceNames={workspaceNames}
             selectedId={selectedId}
-            compact={forceCompact}
           />
         </Section>
       </div>
