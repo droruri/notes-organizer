@@ -76,7 +76,7 @@ test('a note written offline is sent from the dialog once back online', async ({
   await context.setOffline(false);
   const dialog = page.getByRole('dialog', { name: 'פתקים שממתינים לשליחה' });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: body }).click();
+  await dialog.getByRole('button', { name: body, exact: true }).click();
   await dialog.getByRole('button', { name: 'שמירה', exact: true }).click();
 
   // The queued note reaches the API and opens as a draft to review; the composer holds it.

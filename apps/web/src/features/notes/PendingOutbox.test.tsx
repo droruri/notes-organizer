@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { i18n } from '../../lib/i18n';
 import type { OutboxEntry } from '../offline/outbox';
 import { PendingOutbox } from './PendingOutbox';
@@ -18,7 +18,7 @@ const entry = (clientId: string, body: string): OutboxEntry => ({
 
 describe('PendingOutbox', () => {
   it('lists the waiting notes under a count, with a voice-note label for empty bodies', () => {
-    render(<PendingOutbox entries={[entry('a', 'Buy milk'), entry('b', '')]} />);
+    render(<PendingOutbox entries={[entry('a', 'Buy milk'), entry('b', '')]} onDelete={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Waiting to be sent (2)' })).toBeTruthy();
     expect(screen.getByText('Buy milk')).toBeTruthy();
     expect(screen.getByText('Voice note')).toBeTruthy();

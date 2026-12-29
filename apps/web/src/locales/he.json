@@ -470,6 +470,12 @@
     "voiceNote": "הודעה קולית",
     "send": "שלח",
     "later": "אחר כך",
+    "deleteItem": "מחיקת {{name}}",
+    "deleteAll": "מחיקת הכול",
+    "deleted_one": "הפתק נמחק",
+    "deleted_two": "{{count}} פתקים נמחקו",
+    "deleted_other": "{{count}} פתקים נמחקו",
+    "deleteFailed": "לא הצלחנו למחוק מהמכשיר.",
     "dismiss": "סגור"
   },
   "workspaces": {

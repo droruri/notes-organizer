@@ -10,11 +10,13 @@ import { PendingOutbox } from './PendingOutbox';
 export function NotesUnavailable({
   online,
   outbox,
+  onDelete,
   detail,
   onAdd,
 }: {
   online: boolean;
   outbox: OutboxEntry[];
+  onDelete: (clientIds: string[]) => boolean;
   /** The add-note form, when compose is open. */
   detail: ReactNode;
   onAdd: () => void;
@@ -34,7 +36,7 @@ export function NotesUnavailable({
             <Icon name="plus" size={18} />
             {t('notes.add')}
           </button>
-          {!online && outbox.length > 0 && <PendingOutbox entries={outbox} />}
+          {!online && outbox.length > 0 && <PendingOutbox entries={outbox} onDelete={onDelete} />}
         </section>
       }
     />

@@ -50,6 +50,7 @@ function setup() {
     showImported: vi.fn(),
     showSavedIn: vi.fn(),
     showOffline: vi.fn(),
+    showQueuedDeleted: vi.fn(),
     showDeleted: vi.fn(),
     showSnoozed: vi.fn(),
     hideSnoozed: vi.fn(),

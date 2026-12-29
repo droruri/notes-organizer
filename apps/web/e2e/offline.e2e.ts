@@ -132,3 +132,36 @@ test('saved notes refresh by themselves once the API answers again', async ({ pa
     { timeout: 35_000 },
   );
 });
+
+test('waiting notes can be deleted, undone and deleted all', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'כניסת פיתוח' }).click();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  const cut = (route: import('@playwright/test').Route) => route.abort('internetdisconnected');
+  const apiOnly = (url: URL) => url.origin !== new URL(page.url()).origin;
+  await page.route(apiOnly, cut);
+  await page.reload();
+  const first = unique('delete e2e one');
+  const second = unique('delete e2e two');
+  for (const body of [first, second]) {
+    await page.getByRole('button', { name: 'פתק חדש' }).click();
+    await page.getByRole('textbox', { name: 'טקסט' }).fill(body);
+    await page.getByRole('button', { name: 'הצע סיווג' }).click();
+    await expect(page.getByText('נשמר במכשיר')).toBeVisible();
+  }
+  await expect(page.getByText('ממתינים לשליחה (2)')).toBeVisible();
+
+  // Delete one, then undo: it is back.
+  await page.getByRole('button', { name: /^מחיקת delete e2e one/ }).click();
+  await expect(page.getByText('ממתינים לשליחה (1)')).toBeVisible();
+  await page.getByRole('button', { name: 'ביטול' }).click();
+  await expect(page.getByText('ממתינים לשליחה (2)')).toBeVisible();
+
+  // Delete all, then reload online: nothing is left to offer.
+  await page.getByRole('button', { name: 'מחיקת הכול' }).click();
+  await expect(page.getByText('ממתינים לשליחה')).toBeHidden();
+  await page.unroute(apiOnly, cut);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+});

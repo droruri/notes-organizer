@@ -114,6 +114,7 @@ export function NotesScreen({
         <NotesUnavailable
           online={online}
           outbox={capture.outbox}
+          onDelete={capture.deleteQueued}
           detail={composing}
           onAdd={() => open(ROUTES.compose)}
         />
@@ -144,6 +145,7 @@ export function NotesScreen({
             online={online}
             outbox={capture.outbox}
             sendQueued={capture.sendQueued}
+            deleteQueued={capture.deleteQueued}
             openId={openId}
             toasts={toasts}
             open={open}
@@ -162,6 +164,7 @@ export function NotesScreen({
         ref={toasts}
         outboxCount={capture.outbox.length}
         onShowUnread={() => list.setFilter({ ...EMPTY_FILTER, unreadLinksOnly: true })}
+        onUndoQueuedDelete={capture.restoreQueued}
         onUndoSnooze={(id) => actions.snoozeNote(id, null, true)}
         onSaveFailedChange={setSaveFailed}
       />

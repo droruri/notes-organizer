@@ -21,6 +21,7 @@ export function NotesDialogs({
   taxonomyReady,
   outbox,
   sendQueued,
+  deleteQueued,
   importing,
   workspace,
   workspaces,
@@ -34,6 +35,7 @@ export function NotesDialogs({
   taxonomyReady: boolean;
   outbox: OutboxEntry[];
   sendQueued: (entry: OutboxEntry, body: string) => Promise<void>;
+  deleteQueued: (clientIds: string[]) => boolean;
   importing: boolean;
   workspace: Workspace | undefined;
   workspaces: Workspace[] | undefined;
@@ -53,6 +55,7 @@ export function NotesDialogs({
             entries={outbox}
             taxonomy={taxonomy}
             onSend={sendQueued}
+            onDelete={deleteQueued}
             onClose={() => setOutboxDismissed(true)}
           />
         </Suspense>

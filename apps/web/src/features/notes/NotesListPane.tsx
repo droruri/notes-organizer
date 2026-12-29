@@ -49,6 +49,7 @@ export function NotesListPane({
   settings,
   online,
   outbox,
+  deleteQueued,
   sendQueued,
   openId,
   toasts,
@@ -68,6 +69,7 @@ export function NotesListPane({
   settings: Settings | undefined;
   online: boolean;
   outbox: OutboxEntry[];
+  deleteQueued: (clientIds: string[]) => boolean;
   sendQueued: (entry: OutboxEntry, body: string) => Promise<void>;
   openId: string | undefined;
   toasts: RefObject<NotesToastsHandle | null>;
@@ -92,7 +94,9 @@ export function NotesListPane({
     view === 'list' &&
     filter.text === '' &&
     sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
-  const waiting = !online && outbox.length > 0 && <PendingOutbox entries={outbox} />;
+  const waiting = !online && outbox.length > 0 && (
+    <PendingOutbox entries={outbox} onDelete={deleteQueued} />
+  );
   return (
     <section className="flex flex-col gap-5">
       <NotesDialogs
@@ -101,6 +105,7 @@ export function NotesListPane({
         taxonomyReady={taxonomyReady}
         outbox={outbox}
         sendQueued={sendQueued}
+        deleteQueued={deleteQueued}
         importing={importing}
         workspace={workspace}
         workspaces={workspaces}

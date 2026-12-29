@@ -2,9 +2,9 @@ import { EMPTY_SUGGESTION, type Note, type Taxonomy } from '@notes/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteEditor } from '../notes/NoteEditor';
-import { Icon } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
 import { AudioPreview } from './AudioPreview';
+import { OutboxList } from './OutboxList';
 import type { OutboxEntry } from './outbox';
 
 const draftOf = (e: OutboxEntry): Note => ({
@@ -35,15 +35,21 @@ export function OutboxDialog({
   entries,
   taxonomy,
   onSend,
+  onDelete,
   onClose,
 }: {
   entries: OutboxEntry[];
   taxonomy: Taxonomy;
   /** Sends one note; rejects when it failed (the item stays queued). */
   onSend: (entry: OutboxEntry, body: string) => Promise<void>;
+  /** Deletes notes from the device (with undo); true when it worked. */
+  onDelete: (clientIds: string[]) => boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  // After a delete, room at the bottom keeps the undo toast from covering the buttons. It stays
+  // until the dialog closes, so nothing jumps when the toast goes away.
+  const [deleted, setDeleted] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -70,46 +76,46 @@ export function OutboxDialog({
       dirty={open !== undefined}
       wide
     >
-      <div className="flex w-full flex-col gap-5 p-5 text-start">
-        {open ? (
-          <>
-            {open.hasAudio && <AudioPreview clientId={open.clientId} />}
-            <NoteEditor
-              key={open.clientId}
-              note={draftOf(open)}
-              suggestion={EMPTY_SUGGESTION}
-              taxonomy={taxonomy}
-              busy={busy}
-              failed={failed}
-              onSubmit={(edit) => void send(open, edit.body ?? open.body)}
-              onCancel={() => setOpenId(null)}
-            />
-          </>
-        ) : (
-          <>
-            <p className="text-muted">{t('offline.dialogHint', { count: entries.length })}</p>
-            <ul className="flex flex-col gap-2.5">
-              {entries.map((e) => (
-                <li key={e.clientId}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(e.clientId)}
-                    className="card slip status-draft flex w-full items-center gap-2 p-4 ps-5 text-start"
-                  >
-                    {e.hasAudio && <Icon name="mic" size={16} className="shrink-0 text-muted" />}
-                    <span dir="auto" className="line-clamp-3 break-words">
-                      {e.hasAudio ? t('offline.voiceNote') : e.body}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={onClose} className="btn self-start">
-              {t('offline.later')}
-            </button>
-          </>
-        )}
-      </div>
+      {(close) => (
+        <div
+          className={`flex w-full flex-col gap-5 p-5 text-start ${deleted ? 'pb-32 lg:pb-16' : ''}`}
+        >
+          {open ? (
+            <>
+              {open.hasAudio && <AudioPreview clientId={open.clientId} />}
+              <NoteEditor
+                key={open.clientId}
+                note={draftOf(open)}
+                suggestion={EMPTY_SUGGESTION}
+                taxonomy={taxonomy}
+                busy={busy}
+                failed={failed}
+                onSubmit={(edit) => void send(open, edit.body ?? open.body)}
+                onCancel={() => setOpenId(null)}
+              />
+            </>
+          ) : (
+            <>
+              <p className="text-muted">{t('offline.dialogHint', { count: entries.length })}</p>
+              <OutboxList
+                entries={entries}
+                disabled={busy}
+                onOpen={(e) => setOpenId(e.clientId)}
+                onDelete={(ids) => {
+                  const ok = onDelete(ids);
+                  if (ok) setDeleted(true);
+                  // The last notes are gone: the parent unmounts the sheet, so pop its history entry now.
+                  if (ok && ids.length >= entries.length) close(true);
+                  return ok;
+                }}
+              />
+              <button type="button" onClick={onClose} className="btn self-start">
+                {t('offline.later')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }
