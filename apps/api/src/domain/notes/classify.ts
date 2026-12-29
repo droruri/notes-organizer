@@ -94,15 +94,25 @@ export function buildPrompt(input: {
   taxonomy: Taxonomy;
   workspaces?: readonly Workspace[];
   links?: LinkContext[];
-}): { system: string; prompt: string } {
+}) {
   const links = input.links ?? [];
-  const prompt = [
-    ...promptContext(input),
-    ...workspaceBlock(input.workspaces ?? []),
-    `<note>\n${input.body}\n</note>`,
-    ...(links.length > 0 ? [linkedContent(links)] : []),
-  ].join('\n');
-  return { system: SYSTEM, prompt };
+  const context = promptContext(input);
+  const workspaces = workspaceBlock(input.workspaces ?? []);
+  const linked = links.length > 0 ? [linkedContent(links)] : [];
+  const prompt = [...context, ...workspaces, `<note>\n${input.body}\n</note>`, ...linked].join(
+    '\n',
+  );
+  // For the log: character counts of the same strings that are sent, never their text.
+  const sizes = {
+    systemChars: SYSTEM.length,
+    // Without the date and language lines.
+    taxonomyChars: context.slice(2).join('\n').length,
+    workspacesChars: workspaces.join('\n').length,
+    noteChars: input.body.length,
+    linksChars: linked.join('').length,
+    promptChars: prompt.length,
+  };
+  return { system: SYSTEM, prompt, sizes };
 }
 
 /** Keeps fetched text from closing the block early. */
@@ -244,9 +254,24 @@ export async function classify(
     links: LinkContext[];
   },
 ): Promise<Suggestion> {
+  const started = performance.now();
   const usable = usableTaxonomy(input.taxonomy);
-  const { system, prompt } = buildPrompt({ ...input, taxonomy: usable });
+  const { system, prompt, sizes } = buildPrompt({ ...input, taxonomy: usable });
+  const built = performance.now();
   const result = await ai.extract({ schema: RawSuggestion, system, prompt });
+  log().info(
+    {
+      step: 'prompt',
+      buildMs: Math.round(built - started),
+      ms: Math.round(performance.now() - built),
+      ok: result.ok,
+      ...sizes,
+      categories: usable.categories.length,
+      tags: usable.categories.reduce((n, c) => n + c.tags.length, 0),
+      links: input.links.length,
+    },
+    'prompt answered',
+  );
   const unreadLinks = input.links.filter((l) => !l.ok).map((l) => l.url);
   return {
     ...(result.ok ? mapSuggestion(result.value, usable, input.workspaces ?? []) : EMPTY_SUGGESTION),

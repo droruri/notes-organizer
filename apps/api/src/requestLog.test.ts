@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { createFakeAi, withLogging } from './ai/provider';
 import { createPool } from './db';
+import { classify } from './domain/notes/classify';
 import { createLinkReader, withLinkLogging, type LinkReader } from './domain/links/preview';
 import { LogEnv, log, timed } from './requestLog';
 import { buildServer } from './server';
@@ -250,13 +251,52 @@ describe('AI call logging', () => {
     });
     expect(lines.find((l) => l.msg === 'transcription end')).toMatchObject({
       level: 30,
+      step: 'transcription',
       chars: SECRET.length,
     });
     expect(lines.find((l) => l.msg === 'transcription failed')).toMatchObject({
       level: 40,
+      step: 'transcription',
       err: { name: 'Error' },
     });
     expect(JSON.stringify(lines)).not.toContain(SECRET);
+  });
+
+  it.each([
+    ['answered', { value: {} }, true],
+    ['failed', { fail: 'boom' }, false],
+  ])('logs prompt answered with sizes when the AI call %s', async (_name, turn, ok) => {
+    const { app, lines } = capture(allowListDb);
+    const ai = createFakeAi([turn]);
+    app.get('/probe', async () =>
+      classify(ai, {
+        body: SECRET,
+        today: '2026-10-25',
+        locale: 'en',
+        taxonomy: { categories: [] },
+        links: [{ url: 'https://b.test/x', ok: false }],
+      }),
+    );
+    await app.inject({ method: 'GET', url: '/probe' });
+    await app.close();
+    const sent = ai.calls[0];
+    const answered = lines.find((l) => l.msg === 'prompt answered');
+    expect(answered).toMatchObject({
+      level: 30,
+      step: 'prompt',
+      ok,
+      buildMs: expect.any(Number),
+      ms: expect.any(Number),
+      systemChars: sent?.system.length,
+      promptChars: sent?.prompt.length,
+      noteChars: SECRET.length,
+      workspacesChars: 0,
+      categories: 0,
+      tags: 0,
+      links: 1,
+    });
+    expect(JSON.stringify(answered)).not.toContain(SECRET);
+    expect(JSON.stringify(answered)).not.toContain('b.test');
   });
 
   it('POST /chat logs chat finished with step and token counts', async () => {
@@ -326,6 +366,7 @@ describe('link reader logging', () => {
     expect(read).toHaveLength(1);
     expect(read[0]).toMatchObject({
       level: 30,
+      step: 'links',
       read: 2,
       failed: 1,
       failedHosts: ['example.test'],

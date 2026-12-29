@@ -116,6 +116,28 @@ describe('classify', () => {
     expect(prompt).not.toContain('Old');
   });
 
+  it('measures each part of the request on the strings it sends', () => {
+    const rows = `Existing taxonomy (category id | category | tags id:name):\n${C1} | Work | ${T1}:Urgent`;
+    const links = [{ url: 'https://b.com', ok: false }];
+    const block = '<linked_content>\n- https://b.com (unreadable)\n</linked_content>';
+    const two = [
+      { id: C1, name: 'Home', isDefault: true, defaultFilter: null },
+      { id: C2, name: 'Work', isDefault: false, defaultFilter: null },
+    ];
+    const only = { categories: taxonomy.categories.slice(0, 1) };
+    const { prompt, sizes } = buildPrompt({ ...input, taxonomy: only, workspaces: two, links });
+    const from = prompt.indexOf('Workspaces (id | name):');
+    expect(sizes).toEqual({
+      systemChars: SYSTEM.length,
+      taxonomyChars: rows.length,
+      workspacesChars: prompt.indexOf('\n<note>') - from,
+      noteChars: 'pay rent'.length,
+      linksChars: block.length,
+      promptChars: prompt.length,
+    });
+    expect(buildPrompt(input).sizes).toMatchObject({ workspacesChars: 0, linksChars: 0 });
+  });
+
   it('maps a scripted answer and never offers deleted taxonomy', async () => {
     const ai = createFakeAi([{ value: { categoryIds: [C1, C2], dueDate: '2026-11-01' } }]);
     const s = await classify(ai, input);
