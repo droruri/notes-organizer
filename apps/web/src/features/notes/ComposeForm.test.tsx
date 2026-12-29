@@ -78,4 +78,11 @@ describe('ComposeForm', () => {
     render(<ComposeForm {...baseProps} saveFailed />);
     expect(screen.getByRole('alert')).toBeTruthy();
   });
+
+  it('puts the text fields first and the recorder after them', () => {
+    render(<ComposeForm {...baseProps} />);
+    const body = screen.getByLabelText('Text');
+    const record = screen.getByRole('button', { name: 'Record' });
+    expect(body.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

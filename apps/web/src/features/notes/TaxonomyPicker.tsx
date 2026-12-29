@@ -53,7 +53,7 @@ export function TaxonomyPicker({
   const tagRows = buildTagRows(usable, offered, value, isInline);
 
   return (
-    <fieldset className="card flex flex-col gap-3 p-4">
+    <fieldset className="card flex min-w-0 flex-col gap-3 p-4">
       <legend className="sr-only">{t('notes.picker.categories')}</legend>
       <p aria-hidden="true" className="text-sm font-medium text-muted">
         {t('notes.picker.categories')}

@@ -697,3 +697,34 @@ describe('NoteEditor checklist', () => {
     ]);
   });
 });
+
+describe('NoteEditor layout', () => {
+  const show = (status: Note['status']) =>
+    render(
+      <NoteEditor
+        note={{ ...note('T'), status }}
+        suggestion={{ ...EMPTY_SUGGESTION, importance: 'important' }}
+        taxonomy={{ categories: [] }}
+        busy={false}
+        failed={false}
+        onSubmit={() => undefined}
+        onCancel={() => undefined}
+      />,
+    );
+  const side = () => document.querySelector<HTMLElement>('[data-slot="suggestions"]');
+
+  it("groups Claude's suggestions apart from the text in a draft review", () => {
+    show('draft');
+    const group = side();
+    if (!group) throw new Error('no suggestions column');
+    expect(within(group).getByText('Categories', { selector: 'p' })).toBeTruthy();
+    expect(within(group).getByText('Suggested by Claude').className).toContain('marker');
+    expect(group.contains(screen.getByLabelText('Text'))).toBe(false);
+  });
+
+  it('keeps a stored note in one column', () => {
+    show('todo');
+    expect(side()).toBeNull();
+    expect(screen.getByRole('switch')).toBeTruthy();
+  });
+});
