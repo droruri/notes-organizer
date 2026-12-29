@@ -18,6 +18,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const taxonomy = (color1: CategoryColor = 'slate') => ({
@@ -133,13 +134,25 @@ function setup(overrides: Record<string, unknown> = {}) {
   return { taxonomyApi, onTag };
 }
 
+/** Picks a category in the list, so its editor shows. */
+const select = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
+
+/** jsdom has no matchMedia, which reads as desktop; this makes the screen a phone. */
+const phone = () =>
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
 
 describe('TaxonomyScreen', () => {
   it('adds a category, then refreshes the list', async () => {
     const { taxonomyApi } = setup();
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     type('קטגוריה חדשה', 'כספים');
     fireEvent.click(screen.getByRole('button', { name: 'הוספת קטגוריה' }));
     await waitFor(() => expect(taxonomyApi.createCategory).toHaveBeenCalledWith('כספים'));
@@ -148,7 +161,7 @@ describe('TaxonomyScreen', () => {
 
   it('clears the added name, but keeps a next one typed before the list refetch ends', async () => {
     const { taxonomyApi } = setup();
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'קטגוריה חדשה' });
     const add = screen.getByRole<HTMLButtonElement>('button', { name: 'הוספת קטגוריה' });
     let finishRefetch = () => {};
@@ -200,8 +213,10 @@ describe('TaxonomyScreen', () => {
 
   it('restores deleted ones, shown muted', async () => {
     const { taxonomyApi } = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'שחזור בית' }));
+    await select('בית');
+    fireEvent.click(screen.getByRole('button', { name: 'שחזור בית' }));
     await waitFor(() => expect(taxonomyApi.restoreCategory).toHaveBeenCalledWith(C2));
+    await select('עבודה');
     fireEvent.click(screen.getByRole('button', { name: 'שחזור ישן' }));
     await waitFor(() => expect(taxonomyApi.restoreTag).toHaveBeenCalledWith(T2));
     await waitFor(() => expect(taxonomyApi.taxonomy).toHaveBeenCalledTimes(3));
@@ -212,7 +227,7 @@ describe('TaxonomyScreen', () => {
       throw new ApiRequestError(409, 'name_taken', 'conflict');
     });
     const { taxonomyApi } = setup({ createCategory });
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     type('קטגוריה חדשה', 'עבודה');
     fireEvent.click(screen.getByRole('button', { name: 'הוספת קטגוריה' }));
     expect((await screen.findByRole('alert')).textContent).toBe('השם כבר קיים.');
@@ -238,7 +253,7 @@ describe('TaxonomyScreen', () => {
 
   it('saves a category color with one tap and shows the swatch as checked', async () => {
     const { taxonomyApi } = setup();
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     expect(screen.getByRole('radiogroup', { name: 'צבע של עבודה' })).toBeTruthy();
     expect(
       screen.getAllByRole('radio', { name: /^(כחול|ירוק|סגול|כתום|טורקיז|ורוד|אדום|אפור)$/ }),
@@ -254,7 +269,7 @@ describe('TaxonomyScreen', () => {
 
   it('toggles a category pin with aria-pressed', async () => {
     const { taxonomyApi } = setup();
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     const pin = screen.getByRole('button', { name: 'נעיצת עבודה' });
     expect(pin.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(pin);
@@ -263,7 +278,7 @@ describe('TaxonomyScreen', () => {
 
   it('sets, changes and clears a category importance with one tap', async () => {
     const { taxonomyApi } = setup();
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     const group = screen.getByRole('radiogroup', { name: 'חשיבות ברירת מחדל לעבודה' });
     expect(group).toBeTruthy();
     const none = screen.getByRole('radio', { name: 'ללא' });
@@ -303,11 +318,110 @@ describe('TaxonomyScreen', () => {
         ],
       })),
     });
-    await screen.findByText('עבודה');
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
     fireEvent.click(screen.getByRole('radio', { name: 'ללא' }));
     await waitFor(() => expect(taxonomyApi.setCategoryImportance).toHaveBeenCalledWith(C1, null));
-    expect(screen.getAllByRole('radiogroup')).toHaveLength(2);
+    await select('בית');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
     expect(screen.queryByRole('radiogroup', { name: 'צבע של בית' })).toBeNull();
     expect(screen.getByText('ברירת מחדל: לא חשוב')).toBeTruthy();
+  });
+
+  const two = (ids: [string, string][]) => ({
+    categories: ids.map(([id, name]) => ({
+      id,
+      name,
+      deleted: false,
+      importance: null,
+      color: 'slate' as const,
+      pinned: false,
+      tags: [],
+    })),
+  });
+  const both = () =>
+    two([
+      [C1, 'עבודה'],
+      [C2, 'בית'],
+    ]);
+
+  it('keeps one category open in the phone accordion', async () => {
+    phone();
+    setup({ taxonomy: vi.fn(async () => both()) });
+    const work = await screen.findByRole('button', { name: 'עבודה' });
+    expect(work.getAttribute('aria-expanded')).toBe('true');
+    await select('בית');
+    expect(work.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getAllByRole('radiogroup', { name: /^צבע/ })).toHaveLength(1);
+    expect(screen.getByRole('radiogroup', { name: 'צבע של בית' })).toBeTruthy();
+    await select('בית');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('opens a new category for editing', async () => {
+    const createCategory = vi.fn(async () => ({
+      id: C2,
+      name: 'כספים',
+      deleted: false,
+      importance: null,
+      color: 'slate' as const,
+      pinned: false,
+    }));
+    const { taxonomyApi } = setup({
+      createCategory,
+      taxonomy: vi.fn(async () => two([[C1, 'עבודה']])),
+    });
+    await screen.findByRole('heading', { level: 2, name: 'עבודה' });
+    taxonomyApi.taxonomy.mockResolvedValue(
+      two([
+        [C1, 'עבודה'],
+        [C2, 'כספים'],
+      ]),
+    );
+    type('קטגוריה חדשה', 'כספים');
+    fireEvent.click(screen.getByRole('button', { name: 'הוספת קטגוריה' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'כספים' })).toBeTruthy();
+  });
+
+  it('keeps an unfinished rename with its own category', async () => {
+    setup({ taxonomy: vi.fn(async () => both()) });
+    fireEvent.click(await screen.findByRole('button', { name: 'שינוי שם של עבודה' }));
+    type('שם חדש לעבודה', 'משר');
+    await select('בית');
+    expect(screen.queryByRole('textbox', { name: /^שם חדש/ })).toBeNull();
+    await select('עבודה');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'שם חדש לעבודה' }).value).toBe(
+      'משר',
+    );
+  });
+
+  it('keeps an open rename when another write succeeds', async () => {
+    const { taxonomyApi } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'שינוי שם של עבודה' }));
+    type('שם חדש לעבודה', 'משר');
+    const pin = screen.getByRole<HTMLButtonElement>('button', { name: 'נעיצת עבודה' });
+    fireEvent.click(pin);
+    await waitFor(() => expect(taxonomyApi.taxonomy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pin.disabled).toBe(false));
+    expect(screen.getByRole('textbox', { name: 'שם חדש לעבודה' })).toBeTruthy();
+  });
+
+  it('does not close a newer form when an earlier rename lands', async () => {
+    let finish = () => {};
+    const renameCategory = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(both().categories[0]);
+        }),
+    );
+    const { taxonomyApi } = setup({ renameCategory, taxonomy: vi.fn(async () => both()) });
+    fireEvent.click(await screen.findByRole('button', { name: 'שינוי שם של עבודה' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+    await waitFor(() => expect(renameCategory).toHaveBeenCalled());
+    await select('בית');
+    // The row buttons are disabled while the save is pending, so only cancel and reopen can race.
+    finish();
+    await waitFor(() => expect(taxonomyApi.taxonomy).toHaveBeenCalledTimes(2));
+    await select('עבודה');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /^שם חדש ל/ })).toBeNull());
   });
 });
