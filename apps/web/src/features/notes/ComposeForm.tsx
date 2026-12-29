@@ -2,6 +2,7 @@ import { MAX_TITLE_LENGTH } from '@notes/shared';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { NavBar } from '../../ui/NavBar';
+import { useKeyboardInset } from '../../ui/useKeyboardInset';
 import { checkSharedFiles } from '../share/checkSharedFiles';
 import { SharedFiles } from '../share/SharedFiles';
 import { VoiceRecorder } from './VoiceRecorder';
@@ -48,10 +49,11 @@ export function ComposeForm({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const keyboardInset = useKeyboardInset();
   const needsConnection = !online && checkSharedFiles(files).some((p) => p === null);
   return (
     <form
-      className="enter-rise flex flex-col gap-4"
+      className="flex flex-col gap-4 max-lg:pb-24 lg:min-h-full"
       onSubmit={(e) => {
         e.preventDefault();
         if (!text.trim() || needsConnection) return;
@@ -77,15 +79,7 @@ export function ComposeForm({
         }
       />
       {!online && <Notice tone="info">{t('offline.banner')}</Notice>}
-      <div className="card flex flex-col gap-3 p-3 transition-[box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--accent-ink)]">
-        <div className="border-b border-line pb-3">
-          <VoiceRecorder
-            onSend={onVoice}
-            pending={voicePending}
-            failed={voiceFailed}
-            autoStart={autoRecord}
-          />
-        </div>
+      <div className="enter-rise card flex flex-col gap-3 p-3 transition-[box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--accent-ink)]">
         <input
           value={title}
           onChange={(e) => onTitle(e.target.value)}
@@ -116,6 +110,19 @@ export function ComposeForm({
         </button>
       </div>
       <p className="text-sm text-muted">{t('notes.suggestHint')}</p>
+      {/* Phones: fixed above the safe area and the keyboard. Desktop: the pane's footer. */}
+      <div
+        data-slot="recorder"
+        className="z-20 border-t border-line bg-bg px-4 py-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:sticky lg:-bottom-6 lg:-mx-8 lg:-mb-6 lg:mt-auto lg:px-8"
+        style={{ bottom: keyboardInset ? keyboardInset : undefined }}
+      >
+        <VoiceRecorder
+          onSend={onVoice}
+          pending={voicePending}
+          failed={voiceFailed}
+          autoStart={autoRecord}
+        />
+      </div>
     </form>
   );
 }
