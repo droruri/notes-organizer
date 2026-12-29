@@ -74,7 +74,7 @@ describe('SidePanel', () => {
     document.body.innerHTML = '<div data-panes><div data-slot="list"></div></div>';
     const list = document.querySelector('[data-slot="list"]');
     const { unmount } = setup();
-    expect(list?.className).toBe('lg:pe-[23rem]!');
+    expect(list?.className).toBe('lg:pe-side-room!');
     unmount();
     expect(list?.className).toBe('');
   });
