@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique, openMenu } from './helpers';
+import { composeNote, signIn, unique, openMenu, noteCards } from './helpers';
 
 test('changing a category color saves and shows on the collapsed note card', async ({ page }) => {
   await signIn(page);
@@ -11,7 +11,7 @@ test('changing a category color saves and shows on the collapsed note card', asy
   await page.getByLabel('שם חדש').fill(category);
   await page.getByRole('button', { name: 'הוספה', exact: true }).click();
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: body });
+  const card = noteCards(page, body);
   await expect(card).toBeVisible();
 
   await openMenu(page);

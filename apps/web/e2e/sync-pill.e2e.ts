@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -27,7 +27,7 @@ test('one note changed on the server reads "עודכן · …"', async ({ page, 
   const body = unique('synced');
   await composeNote(otherPage, body);
   await otherPage.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(otherPage.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(otherPage, body)).toBeVisible();
   await other.close();
 
   await page.route('**/notes/changes*', async (route) => {
@@ -54,11 +54,11 @@ test('a note changed on the server is highlighted after the sync, others are not
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
   const id = new URL((await saved).url()).pathname.split('/').pop() ?? '';
   expect(id).toMatch(/^[0-9a-f-]+$/);
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
   const stable = unique('stable');
   await composeNote(page, stable);
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.locator('ul.gap-3 > li', { hasText: stable })).toBeVisible();
+  await expect(noteCards(page, stable)).toBeVisible();
   await page.waitForTimeout(1500);
 
   const title = unique('edited');
@@ -78,8 +78,8 @@ test('a note changed on the server is highlighted after the sync, others are not
     await route.continue().catch(() => undefined);
   });
   await page.reload();
-  const card = page.locator('ul.gap-3 > li', { hasText: title });
+  const card = noteCards(page, title);
   await expect(card).toHaveClass(/note-fresh/, { timeout: 8000 });
-  await expect(page.locator('ul.gap-3 > li', { hasText: stable })).not.toHaveClass(/note-fresh/);
+  await expect(noteCards(page, stable)).not.toHaveClass(/note-fresh/);
   await expect(card).not.toHaveClass(/note-fresh/, { timeout: 4000 });
 });

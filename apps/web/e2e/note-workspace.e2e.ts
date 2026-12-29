@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique, openWorkspaces } from './helpers';
+import { composeNote, signIn, unique, openWorkspaces, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -26,13 +26,13 @@ test('note editor moves a note to another workspace and toasts; no select with o
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
   await expect(page.getByText(`נשמר ב‑${ws}`)).toBeVisible();
   await page.screenshot({ path: '/tmp/e2e-shots/toast.png' });
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toHaveCount(0);
+  await expect(noteCards(page, body)).toHaveCount(0);
 
   // switch to the new workspace: note is there
   await openWorkspaces(page);
   await dialog.getByRole('radio', { name: ws }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 
   // delete the workspace -> single workspace, no select
   await openWorkspaces(page);

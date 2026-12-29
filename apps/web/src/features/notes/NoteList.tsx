@@ -127,7 +127,10 @@ export const NoteList = memo(function NoteList({
     return <EmptyNotes filtered={filtered} onAdd={onAdd} />;
   }
   return (
-    <ul className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}>
+    <ul
+      data-testid="note-list"
+      className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}
+    >
       {notes
         .slice(0, shown)
         .map((n) =>

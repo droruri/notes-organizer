@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 for (const [label, viewport] of [
   ['390', { width: 390, height: 844 }],
@@ -15,7 +15,7 @@ for (const [label, viewport] of [
     await composeNote(page, body);
     const note = (await (await drafted).json()).note;
     await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-    const card = page.locator('ul.gap-3 > li', { hasText: body });
+    const card = noteCards(page, body);
     await expect(card.locator('.pill-dot', { hasText: 'לביצוע' })).toBeVisible();
 
     const part = {
@@ -58,7 +58,7 @@ for (const [label, viewport] of [
     await chat.getByRole('button', { name: viewport.width < 1024 ? 'חזרה' : 'סגירה' }).click();
     if (viewport.width >= 1024) await expect(chat).toBeHidden();
     await page.getByRole('button', { name: /^הושלם \(\d+\)$/ }).click();
-    const done = page.locator('ul.gap-3 > li', { hasText: body });
+    const done = noteCards(page, body);
     await expect(done.locator('.pill-dot', { hasText: 'הושלם' })).toBeVisible();
     await page.screenshot({ path: `/tmp/e2e-shots/list-${label}.png` });
 
@@ -70,6 +70,6 @@ for (const [label, viewport] of [
       .getByRole('alertdialog')
       .getByRole('button', { name: 'מחיקה', exact: true });
     if (await confirm.isVisible()) await confirm.click();
-    await expect(page.locator('ul.gap-3 > li', { hasText: body })).toHaveCount(0);
+    await expect(noteCards(page, body)).toHaveCount(0);
   });
 }

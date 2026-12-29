@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { unique } from './helpers';
+import { unique, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -38,7 +38,7 @@ test('a note added offline from a cold start is queued, then sent on reconnect',
   await expect(page.getByRole('dialog')).toBeHidden();
   // The sent note opens in its review; saving it lands on the list.
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 });
 
 test('saved notes show offline after a reload, with the waiting section', async ({ page }) => {
