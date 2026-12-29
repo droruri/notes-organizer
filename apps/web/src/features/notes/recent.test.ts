@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Note } from '@notes/shared';
-import { continueNotes, parseRecent, recordOpen } from './recent';
+import { continueNotes, parseRecent, recentNotes, recordOpen } from './recent';
 
 afterEach(() => localStorage.clear());
 
@@ -52,6 +52,16 @@ describe('continueNotes', () => {
     createdAt: '2026-10-01T00:00:00Z',
     updatedAt: '2026-10-02T00:00:00Z',
     ...o,
+  });
+
+  it('recentNotes keeps the opened order, up to 5, without done, snoozed or due-only notes', () => {
+    const opened = Array.from({ length: 6 }, (_, i) => note(i + 1));
+    const done = note(10, { status: 'done' });
+    const snoozed = note(11, { snoozedUntil: '2026-10-30' });
+    const dueNeverOpened = note(12, { dueDate: '2026-10-20', status: 'todo' });
+    const ids = [done.id, snoozed.id, 'deleted', ...opened.map((n) => n.id).reverse()];
+    const out = recentNotes([...opened, done, snoozed, dueNeverOpened], ids, '2026-10-25');
+    expect(out.map((n) => n.title)).toEqual(['note 6', 'note 5', 'note 4', 'note 3', 'note 2']);
   });
 
   it('skips snoozed notes among recents and due/overdue picks', () => {

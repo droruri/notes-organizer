@@ -468,6 +468,11 @@
     "deleteFailed": "Could not delete from this device.",
     "dismiss": "Dismiss"
   },
+  "sidebar": {
+    "recent": "Recent",
+    "more": "More",
+    "untitled": "Untitled"
+  },
   "workspaces": {
     "menu": "Workspaces",
     "title": "Workspaces",
