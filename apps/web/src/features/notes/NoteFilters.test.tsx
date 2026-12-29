@@ -1,5 +1,5 @@
 import { EMPTY_FILTER, type Taxonomy } from '@notes/shared';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '../../lib/i18n';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { NoteFilters } from './NoteFilters';
@@ -119,5 +119,26 @@ describe('NoteFilters', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(chip);
     expect(onAll).toHaveBeenCalledWith(true);
+  });
+
+  it('returns focus to the filter button when the desktop panel closes', () => {
+    vi.useFakeTimers();
+    render(<NoteFilters filter={EMPTY_FILTER} onChange={vi.fn()} taxonomy={taxonomy} />);
+    const button = screen.getByRole('button', { name: 'סינון' });
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    act(() => void vi.advanceTimersByTime(400));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    vi.useRealTimers();
+  });
+
+  it('keeps the modal bottom sheet on a narrow screen', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+    render(<NoteFilters filter={EMPTY_FILTER} onChange={vi.fn()} taxonomy={taxonomy} />);
+    fireEvent.click(screen.getByRole('button', { name: 'סינון' }));
+    expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('true');
+    vi.unstubAllGlobals();
   });
 });
