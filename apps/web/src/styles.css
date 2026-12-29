@@ -776,7 +776,7 @@
     background: var(--surface-hover);
   }
   .menu-lang .segment {
-    min-width: 4rem;
+    min-width: 3.5rem;
     padding: 0 0.625rem;
     border-radius: calc(var(--r-sm) - 3px);
     line-height: 1;
