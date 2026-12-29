@@ -105,7 +105,9 @@ export const NoteRow = memo(function NoteRow({
           data-color={category.color}
           className={`cat-pill max-w-24 min-w-0 @lg:max-w-40 ${category.deleted ? 'line-through opacity-60' : ''}`}
         >
-          <span className="truncate">{category.name}</span>
+          <span dir="auto" className="truncate">
+            {category.name}
+          </span>
         </span>
       )}
     </li>

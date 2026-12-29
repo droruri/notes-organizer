@@ -29,7 +29,7 @@ export function NoteCardHeader({
         onClick={() => onOpen(note)}
         onPointerEnter={() => void loadEditor()}
         onFocus={() => void loadEditor()}
-        className="block min-w-0 flex-1 rounded-md text-start pointer-coarse:-my-2 pointer-coarse:py-2"
+        className="block min-w-0 flex-1 rounded-md text-start pointer-coarse:-my-2 pointer-coarse:py-2 max-lg:after:absolute max-lg:after:inset-0 max-lg:active:scale-none"
       >
         <span
           dir="auto"

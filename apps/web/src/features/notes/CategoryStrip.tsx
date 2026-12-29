@@ -50,7 +50,9 @@ export function CategoryStrip({
                 data-color={c.color}
                 {...(selected && { 'data-selected': '' })}
               >
-                <span className="max-w-[12ch] truncate">{c.name}</span>
+                <span dir="auto" className="max-w-[12ch] truncate">
+                  {c.name}
+                </span>
                 <span className="tabular-nums opacity-70">{count}</span>
               </span>
             </button>

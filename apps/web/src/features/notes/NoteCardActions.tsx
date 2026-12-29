@@ -29,7 +29,7 @@ export function NoteCardActions({
     canSnooze && (isSnoozed(note, today) || (note.status !== 'done' && note.status !== 'draft'));
   if (tracked === null && !snoozable) return null;
   return (
-    <div className="-mx-1 flex flex-wrap items-center">
+    <div className="relative z-10 -mx-1 flex flex-wrap items-center self-start">
       {tracked !== null && (
         <button
           type="button"
