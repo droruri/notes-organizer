@@ -32,7 +32,7 @@ export function TabBar({ onPick, dueCount }: { onPick: (id: NavId) => void; dueC
             ? { 'aria-label': t('today.badge', { count: dueCount }) }
             : {})}
           {...(item.id === current ? { 'aria-current': 'page' as const } : {})}
-          className={`flex h-[var(--tab-h)] min-w-11 flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 text-[11px] font-semibold active:opacity-60 ${item.id === current ? 'text-accent' : 'text-muted'}`}
+          className={`flex h-[var(--tab-h)] min-w-11 flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 text-[11px] font-semibold active:opacity-60 ${item.id === current ? 'text-accent-ink' : 'text-muted'}`}
         >
           <span className="relative">
             <Icon name={item.icon} size={24} />

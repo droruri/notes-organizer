@@ -60,7 +60,7 @@ export function EditorFooter({
             {analyzing ? (
               <span aria-hidden="true" className="spinner" />
             ) : (
-              <Icon name="spark" size={16} className="text-accent" />
+              <Icon name="spark" size={16} className="text-accent-ink" />
             )}
             {analyzing
               ? t(slowReanalyze ? 'notes.reanalyzingSlow' : 'notes.reanalyzing')

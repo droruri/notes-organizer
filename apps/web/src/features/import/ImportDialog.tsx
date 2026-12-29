@@ -103,7 +103,7 @@ export function ImportDialog({
               className="field"
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="btn btn-sm relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+              <label className="btn btn-sm relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-ink">
                 <Icon name="upload" size={16} />
                 {t('import.file')}
                 <input

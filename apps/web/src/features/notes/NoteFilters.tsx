@@ -90,7 +90,7 @@ export function NoteFilters({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           aria-haspopup="dialog"
-          className={`btn min-h-11 ${open || active > 0 ? 'text-accent' : ''}`}
+          className={`btn min-h-11 ${open || active > 0 ? 'text-accent-ink' : ''}`}
         >
           <Icon name="filter" size={16} />
           {t('filters.title')}

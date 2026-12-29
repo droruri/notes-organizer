@@ -20,7 +20,8 @@ export function Toast({
     return () => clearTimeout(timer);
   }, [closable]);
   return (
-    <div role="status" className="toast enter-rise">
+    // The toast is filled with --fg, where --accent-ink is under 3:1: its focus ring takes the text colour.
+    <div role="status" className="toast enter-rise [&_:focus-visible]:outline-current">
       <span className="min-w-0">{children}</span>
       <span className="flex shrink-0 gap-2">{actions}</span>
     </div>

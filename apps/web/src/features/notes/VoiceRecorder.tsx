@@ -33,7 +33,7 @@ export function VoiceRecorder({
             type="button"
             onClick={start}
             aria-label={t('voice.record')}
-            className="flex size-16 items-center justify-center rounded-full bg-accent-soft text-accent transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.96]"
+            className="flex size-16 items-center justify-center rounded-full bg-accent-soft text-accent-ink transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.96]"
           >
             <Icon name="mic" size={28} />
           </button>

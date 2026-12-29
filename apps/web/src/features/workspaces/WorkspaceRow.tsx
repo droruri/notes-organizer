@@ -98,11 +98,11 @@ export function WorkspaceRow({
             role="radio"
             aria-checked={current}
             onClick={onPick}
-            className={`menu-item min-w-0 flex-1 ${current ? 'text-accent font-semibold' : ''}`}
+            className={`menu-item min-w-0 flex-1 ${current ? 'text-accent-ink font-semibold' : ''}`}
           >
             <span
               aria-hidden="true"
-              className={`size-4 shrink-0 rounded-full border-2 ${current ? 'border-accent bg-accent' : 'border-line'}`}
+              className={`size-4 shrink-0 rounded-full border-2 ${current ? 'border-accent-ink bg-accent' : 'border-line'}`}
             />
             <span dir="auto" className="min-w-0 flex-1 truncate text-start">
               {w.name}

@@ -105,7 +105,7 @@ export function SyncPill() {
           <button
             type="button"
             onClick={() => void refresh()}
-            className="pointer-events-auto rounded-full px-2 font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
+            className="pointer-events-auto rounded-full px-2 font-medium text-accent-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink pointer-coarse:min-h-11"
           >
             {t('sync.retry')}
           </button>

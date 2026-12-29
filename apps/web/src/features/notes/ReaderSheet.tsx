@@ -32,7 +32,7 @@ export function ReaderSheet({ url, onClose }: { url: string; onClose: () => void
             href={url}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-sm font-medium text-accent underline-offset-2 hover:underline"
+            className="text-sm font-medium text-accent-ink underline-offset-2 hover:underline"
           >
             {t('links.original')}
           </a>

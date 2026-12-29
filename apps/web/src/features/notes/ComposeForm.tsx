@@ -77,7 +77,7 @@ export function ComposeForm({
         }
       />
       {!online && <Notice tone="info">{t('offline.banner')}</Notice>}
-      <div className="card flex flex-col gap-3 p-3 transition-[box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--accent)]">
+      <div className="card flex flex-col gap-3 p-3 transition-[box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--accent-ink)]">
         <div className="border-b border-line pb-3">
           <VoiceRecorder
             onSend={onVoice}

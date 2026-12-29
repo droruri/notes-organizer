@@ -20,7 +20,7 @@ export function SettingsSwitchRow({
           checked={on}
           aria-label={ariaLabel}
           onChange={(e) => onChange(e.target.checked)}
-          className="ms-auto h-5 w-9 accent-[var(--accent)]"
+          className="ms-auto h-5 w-9 accent-[var(--accent-ink)]"
         />
       </label>
     </li>

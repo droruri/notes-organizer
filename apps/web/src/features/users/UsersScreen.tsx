@@ -88,7 +88,7 @@ export function UsersScreen({ onBack }: { onBack: () => void }) {
             >
               <span
                 aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent uppercase"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent-ink uppercase"
               >
                 {u.email.slice(0, 1)}
               </span>
@@ -97,7 +97,7 @@ export function UsersScreen({ onBack }: { onBack: () => void }) {
                   {u.email}
                 </span>
                 {u.isAdmin && (
-                  <span className="pill bg-accent-soft text-accent">{t('users.admin')}</span>
+                  <span className="pill bg-accent-soft text-accent-ink">{t('users.admin')}</span>
                 )}
               </div>
               {confirming === u.email ? (

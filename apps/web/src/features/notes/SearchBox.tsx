@@ -40,7 +40,7 @@ export function SearchBox({
   });
 
   return (
-    <div className="relative min-w-48 flex-1">
+    <div className="relative min-w-44 flex-1">
       {pending ? (
         <span
           aria-hidden="true"

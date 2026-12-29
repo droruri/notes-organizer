@@ -51,7 +51,7 @@ export function Sidebar({
           ? { 'aria-label': t('today.badge', { count: dueCount }) }
           : {})}
         {...(active ? { 'aria-current': 'page' as const } : {})}
-        className={`menu-item ${active ? 'bg-accent-soft text-accent font-semibold' : ''}`}
+        className={`menu-item ${active ? 'bg-accent-soft text-accent-ink font-semibold' : ''}`}
       >
         <Icon name={item.icon} size={18} />
         {t(item.label)}
@@ -62,7 +62,7 @@ export function Sidebar({
   return (
     <aside className="border-line bg-surface fixed inset-y-0 start-0 z-20 hidden w-64 flex-col gap-3 overflow-y-auto overscroll-contain [&>*]:shrink-0 border-e p-3 lg:flex">
       <div className="flex items-center gap-2.5 px-2 pt-1 text-lg font-bold tracking-tight">
-        <span className="bg-accent grid size-8 place-items-center rounded-[var(--r-sm)] text-[var(--accent-fg)] shadow-sm">
+        <span className="bg-accent grid size-8 place-items-center rounded-[var(--r-sm)] text-[var(--accent-fg)]">
           <Icon name="note" size={18} />
         </span>
         {t('app.name')}
@@ -91,7 +91,7 @@ export function Sidebar({
             type="button"
             onClick={() => onSwitch(w.id)}
             {...(w.id === currentId ? { 'aria-current': 'true' as const } : {})}
-            className={`menu-item ${w.id === currentId ? 'bg-accent-soft text-accent font-semibold' : ''}`}
+            className={`menu-item ${w.id === currentId ? 'bg-accent-soft text-accent-ink font-semibold' : ''}`}
           >
             <span className="truncate">{w.name}</span>
           </button>
