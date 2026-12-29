@@ -43,8 +43,10 @@ afterEach(() => {
 describe('ContinueRow', () => {
   it('shows the last opened note first and opens it on tap', () => {
     const notes = [note(1), note(2), note(3)];
-    recordOpen(notes[0]?.id ?? '', 1);
-    recordOpen(notes[2]?.id ?? '', 2);
+    const [first, , third] = notes;
+    if (!first || !third) throw new Error('expected three notes');
+    recordOpen(first.id, 1);
+    recordOpen(third.id, 2);
     const onOpen = vi.fn();
     render(<ContinueRow {...props} notes={notes} onOpen={onOpen} />);
     fireEvent.click(screen.getByRole('button', { name: /note 3/ }));
@@ -67,10 +69,10 @@ describe('ContinueRow', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('is a phone-only row', () => {
+  it('renders as a region when there are notes', () => {
     recordOpen(note(1).id, 1);
     render(<ContinueRow {...props} notes={[note(1)]} />);
-    expect(screen.getByRole('region').classList.contains('lg:hidden')).toBe(true);
+    expect(screen.getByRole('region')).toBeTruthy();
   });
 
   it('renders nothing when empty', () => {

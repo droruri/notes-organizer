@@ -39,7 +39,7 @@ export function SidebarRecent({
             className={`menu-item ${active ? 'bg-accent-soft text-accent-ink font-semibold' : ''}`}
           >
             <span dir="auto" className="truncate">
-              {noteHeading(note).text || '…'}
+              {noteHeading(note).text || t('sidebar.untitled')}
             </span>
           </button>
         );

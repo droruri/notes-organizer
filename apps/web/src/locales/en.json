@@ -470,7 +470,8 @@
   },
   "sidebar": {
     "recent": "Recent",
-    "more": "More"
+    "more": "More",
+    "untitled": "Untitled"
   },
   "workspaces": {
     "menu": "Workspaces",

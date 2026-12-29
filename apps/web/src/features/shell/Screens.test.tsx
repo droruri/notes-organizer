@@ -18,6 +18,7 @@ import { Screens } from './Screens';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 const renderAt = (path: string, isAdmin: boolean) =>
@@ -112,6 +113,5 @@ describe('Screens Today badge', () => {
     renderAt('/', false);
     expect(await screen.findByRole('button', { name: 'mine' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'theirs' })).toBeNull();
-    localStorage.clear();
   });
 });

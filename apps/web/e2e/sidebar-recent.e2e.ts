@@ -29,12 +29,10 @@ test('sidebar Recent: newest opened first, up to 5, without done or snoozed note
   const newestFirst = [...names].reverse();
   await expect(recent).toHaveText(newestFirst.slice(0, 5));
 
-  await noteCards(page, newestFirst[0] ?? '')
-    .getByRole('button', { name: 'סמן כהושלם' })
-    .click();
-  await noteCards(page, newestFirst[1] ?? '')
-    .getByRole('button', { name: 'דחייה' })
-    .click();
+  const [newest, second] = newestFirst;
+  if (!newest || !second) throw new Error('expected seven recent notes');
+  await noteCards(page, newest).getByRole('button', { name: 'סמן כהושלם' }).click();
+  await noteCards(page, second).getByRole('button', { name: 'דחייה' }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /מחר/ })

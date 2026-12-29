@@ -154,7 +154,9 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: 'note 1' }).getAttribute('aria-current')).toBe(
       'page',
     );
-    act(() => recordOpen(notes[0]?.id ?? '', 10));
+    const first = notes[0];
+    if (!first) throw new Error('expected a note');
+    act(() => recordOpen(first.id, 10));
     expect(rows().map((b) => b.textContent)).toEqual(['note 1', 'note 2']);
   });
 

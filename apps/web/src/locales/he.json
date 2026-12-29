@@ -480,7 +480,8 @@
   },
   "sidebar": {
     "recent": "אחרונים",
-    "more": "עוד"
+    "more": "עוד",
+    "untitled": "ללא כותרת"
   },
   "workspaces": {
     "menu": "מרחבי עבודה",
