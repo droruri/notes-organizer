@@ -38,6 +38,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   localStorage.clear();
+  Reflect.deleteProperty(navigator, 'clipboard');
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

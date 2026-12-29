@@ -11,7 +11,7 @@ import { notesToMarkdown } from './exportNotes';
 /** How long the copy button says "Copied". */
 const COPIED_MS = 2000;
 
-function download(text: string, fileName: string) {
+function download(text: string, fileName: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;

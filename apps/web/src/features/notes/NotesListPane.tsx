@@ -37,7 +37,7 @@ function sameFilter(a: NoteFilter, b: NoteFilter): boolean {
 }
 
 /** No search text, and only the workspace's default filter. */
-const isUntouched = (filter: NoteFilter, workspace: Workspace | undefined) =>
+const isUntouched = (filter: NoteFilter, workspace: Workspace | undefined): boolean =>
   filter.text === '' && sameFilter(filter, { ...EMPTY_FILTER, ...workspace?.defaultFilter });
 
 /** The list pane: header, filters, view switch and the list (or today / board) itself. */
