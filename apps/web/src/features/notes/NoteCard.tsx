@@ -11,7 +11,6 @@ import { NoteLabels } from './NoteLabels';
 
 export const NoteCard = memo(function NoteCard({
   note,
-  taxonomy,
   categories,
   today,
   onOpen,
@@ -25,7 +24,6 @@ export const NoteCard = memo(function NoteCard({
   fresh = false,
 }: {
   note: Note;
-  taxonomy: Taxonomy;
   /** This note's categories, in taxonomy order (built once per list by `NoteList`). */
   categories: Taxonomy['categories'];
   today: string;
@@ -80,9 +78,7 @@ export const NoteCard = memo(function NoteCard({
       {open && (
         <NoteCardDetails
           note={note}
-          taxonomy={taxonomy}
           showBody={!heading.fallback || progress !== null}
-          showTags={false}
           id={detailsId}
           onToggleItem={onToggleItem}
           togglePending={statusPending}
@@ -98,7 +94,7 @@ export const NoteCard = memo(function NoteCard({
         canSnooze={Boolean(onSnooze)}
         onSnoozeClick={() => setSnoozing(true)}
       />
-      <NoteLabels note={note} categories={categories} tagLimit={open ? undefined : 2} />
+      <NoteLabels note={note} categories={categories} tagLimit={open ? undefined : 2} footer />
     </li>
   );
 });

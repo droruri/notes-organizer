@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { Note, Taxonomy } from '@notes/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -9,7 +9,13 @@ import { NoteView } from './NoteView';
 beforeEach(async () => {
   await i18n.changeLanguage('en');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** jsdom has no `matchMedia`, which `useIsWide` reads as desktop; this makes it a phone. */
+const phone = () => vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
 const TAG = '00000000-0000-4000-8000-0000000000a1';
 const CATEGORY_ID = '00000000-0000-4000-8000-000000000001';
@@ -40,7 +46,7 @@ const note = (o: Partial<Note> = {}): Note => ({
   remindAt: null,
   proposed: null,
   unreadLinks: [],
-  categoryIds: [],
+  categoryIds: [CATEGORY_ID],
   tagIds: [TAG],
   hasAudio: false,
   attachments: [],
@@ -148,6 +154,60 @@ describe('NoteView', () => {
     );
     expect(screen.getByText('Due date')).toBeTruthy();
     expect(screen.getByText('Personal')).toBeTruthy();
+  });
+
+  it('lists the facts as rows on desktop, with every tag', () => {
+    const names = ['one', 'two', 'three', 'four'];
+    const tags = names.map((name, i) => ({
+      id: `00000000-0000-4000-8000-0000000000d${i}`,
+      categoryId: CATEGORY_ID,
+      name,
+      deleted: false,
+    }));
+    wrap(
+      <NoteView
+        note={note({ tagIds: tags.map((t) => t.id), dueDate: '2026-05-01' })}
+        taxonomy={{ categories: taxonomy.categories.map((c) => ({ ...c, tags })) }}
+        onBack={vi.fn()}
+        onEdit={vi.fn()}
+        workspaceName="Personal"
+      />,
+    );
+    expect(screen.getAllByRole('term').map((e) => e.textContent)).toEqual([
+      'Due date',
+      'Status',
+      'Categories',
+      'Tags',
+      'Workspace',
+    ]);
+    for (const name of names) expect(screen.getAllByText(name)).toHaveLength(1);
+    expect(screen.getAllByText('Home')).toHaveLength(1);
+    expect(screen.queryByTestId('note-bar')).toBeNull();
+  });
+
+  it('puts the updated date, snooze and Edit in a bottom bar on the phone', () => {
+    phone();
+    const onEdit = vi.fn();
+    wrap(
+      <NoteView
+        note={note({ updatedAt: '2026-03-05T12:00:00Z' })}
+        taxonomy={taxonomy}
+        onBack={vi.fn()}
+        onEdit={onEdit}
+        today="2026-10-25"
+        onSnooze={vi.fn()}
+      />,
+    );
+    const bar = within(screen.getByTestId('note-bar'));
+    expect(bar.getByText(/^Updated /)).toBeTruthy();
+    expect(bar.getByRole('button', { name: 'Snooze' })).toBeTruthy();
+    fireEvent.click(bar.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+    expect(screen.getAllByText(/Updated/)).toHaveLength(1);
+    expect(screen.getByText('Home')).toBeTruthy();
+    expect(screen.getByText('garden')).toBeTruthy();
+    expect(screen.queryByText('Categories')).toBeNull();
   });
 
   describe('checklist', () => {
