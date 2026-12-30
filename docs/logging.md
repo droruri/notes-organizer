@@ -17,9 +17,9 @@ copied from the merged code.
   `chat finished`, `chat stream failed`, `transcription start/end/failed`.
 - The link reader decorator `withLinkLogging` (`domain/links/preview.ts`): `link preview
   start/end`, `link unreachable`, `links read start`, `links read`.
-- The link reader itself (`createLinkReader`, same file): `link read` (`info`, one per link actually
-  fetched, none for a cache hit: `host`, `ok`, `ms`, `parseMs` including loading the parser,
-  `htmlChars`, `via` `direct` / `jina`). `ms - parseMs` is almost all download time.
+- The link reader itself (`createLinkReader`, same file): `link read` (`info`, one per uncached read,
+  none for a cache hit: `host`, `ok`, `ms`, `parseMs` including loading the parser,
+  `htmlChars`, `via` `direct` / `jina`, `jina` meaning the fallback was tried, also when it failed). `ms - parseMs` is almost all download time.
 
 ## 2. What each feature adds
 
