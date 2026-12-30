@@ -17,6 +17,9 @@ copied from the merged code.
   `chat finished`, `chat stream failed`, `transcription start/end/failed`.
 - The link reader decorator `withLinkLogging` (`domain/links/preview.ts`): `link preview
   start/end`, `link unreachable`, `links read start`, `links read`.
+- The link reader itself (`createLinkReader`, same file): `link read` (`info`, one per link actually
+  fetched, none for a cache hit: `host`, `ok`, `ms`, `parseMs` including loading the parser,
+  `htmlChars`, `via` `direct` / `jina`). `ms - parseMs` is almost all download time.
 
 ## 2. What each feature adds
 
@@ -81,6 +84,7 @@ interpolated into the message. Reuse the field names: `noteId`, `userId`, `ms`, 
 | `step` | Lines |
 | --- | --- |
 | `transcription` | `transcription end`, `transcription failed` |
+| `link` | `link read` (`ok`, `ms`, `parseMs`, `htmlChars`, `via`) |
 | `links` | `links read` |
 | `model-attempt` | `model answered`, `model failed` |
 | `prompt` | `prompt answered` (`buildMs`, `ms`, `ok`, sizes) |

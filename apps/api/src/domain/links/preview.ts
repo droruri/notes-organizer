@@ -51,6 +51,8 @@ export type LinkReader = {
 
 type Ctx = { signal: AbortSignal; onFallback: () => void };
 type Fetched = { status: number; url: string; type: string; text: string };
+/** What one uncached read reports in its `link read` line. */
+type ReadStats = { parseMs: number; htmlChars: number; via: 'direct' | 'jina' };
 type Parsed = {
   title: string | null;
   description: string | null;
@@ -61,6 +63,23 @@ type Parsed = {
 
 class UnsafeUrl extends Error {}
 
+const msSince = (started: number) => Math.round(performance.now() - started);
+
+/** Runs `parse` on `html`, recording its size and time (loading the parser included). */
+async function measureParse<T>(
+  stats: ReadStats,
+  html: string,
+  parse: () => Promise<T>,
+): Promise<T> {
+  stats.htmlChars = html.length;
+  const started = performance.now();
+  try {
+    return await parse();
+  } finally {
+    stats.parseMs = msSince(started);
+  }
+}
+
 /** Hostname only: a full URL can carry private paths or tokens. */
 export function hostOf(url: string): string {
   return URL.canParse(url) ? new URL(url).hostname : 'invalid';
@@ -68,7 +87,6 @@ export function hostOf(url: string): string {
 
 /** Logs link reads to the request's logger. Hostnames only, never full URLs. */
 export function withLinkLogging(reader: LinkReader): LinkReader {
-  const since = (started: number) => Math.round(performance.now() - started);
   return {
     async preview(url, withReader) {
       const logger = log();
@@ -76,7 +94,7 @@ export function withLinkLogging(reader: LinkReader): LinkReader {
       const started = performance.now();
       logger.debug({ host, withReader }, 'link preview start');
       const result = await reader.preview(url, withReader);
-      const ms = since(started);
+      const ms = msSince(started);
       if (result === null) logger.warn({ host, ms }, 'link unreachable');
       logger.debug({ host, withReader, ms }, 'link preview end');
       return result;
@@ -92,7 +110,7 @@ export function withLinkLogging(reader: LinkReader): LinkReader {
       logger.info(
         {
           step: 'links',
-          ms: since(started),
+          ms: msSince(started),
           read: results.length - failed.length,
           failed: failed.length,
           failedHosts: failed.map((r) => hostOf(r.url)),
@@ -372,7 +390,11 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     }
   }
 
-  async function readUncached(url: string, ctx: Ctx): Promise<LinkContext & { parsed?: Parsed }> {
+  async function readUncached(
+    url: string,
+    ctx: Ctx,
+    stats: ReadStats,
+  ): Promise<LinkContext & { parsed?: Parsed }> {
     const failed: LinkContext = { url, ok: false };
     if (youtubeId(url)) {
       const meta = await oembed(
@@ -382,7 +404,9 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
       if (!meta?.title) return failed;
       const page = await fetchPage(url, ctx);
       const description = page
-        ? descriptionOf((await parseDocument(page.text, page.url)).doc)
+        ? await measureParse(stats, page.text, async () =>
+            descriptionOf((await parseDocument(page.text, page.url)).doc),
+          )
         : null;
       return {
         url,
@@ -408,7 +432,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     }
     const page = await fetchPage(url, ctx);
     if (!page) return failed;
-    const parsed = await parsePage(page.text, page.url);
+    const parsed = await measureParse(stats, page.text, () => parsePage(page.text, page.url));
     const text = parsed.paragraphs.join('\n').slice(0, TEXT_FOR_CLAUDE);
     if (parsed.title === null && parsed.description === null && text === '') return failed;
     return {
@@ -425,9 +449,25 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
   async function readWith(url: string, ctx: Ctx): Promise<LinkContext & { parsed?: Parsed }> {
     const hit = cacheGet(url);
     if (hit) return hit;
-    const value = await readUncached(url, ctx);
-    if (value.ok) cacheSet(url, value);
-    return value;
+    const started = performance.now();
+    const stats: ReadStats = { parseMs: 0, htmlChars: 0, via: 'direct' };
+    // `ctx` is shared by every link of a note, so the route taken is recorded per read.
+    const onFallback = () => {
+      stats.via = 'jina';
+      ctx.onFallback();
+    };
+    let ok = false;
+    try {
+      const value = await readUncached(url, { ...ctx, onFallback }, stats);
+      ok = value.ok;
+      if (ok) cacheSet(url, value);
+      return value;
+    } finally {
+      log().info(
+        { step: 'link', host: hostOf(url), ok, ms: msSince(started), ...stats },
+        'link read',
+      );
+    }
   }
 
   const strip = ({ parsed: _parsed, ...context }: LinkContext & { parsed?: Parsed }): LinkContext =>
