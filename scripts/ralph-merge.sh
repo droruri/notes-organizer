@@ -17,6 +17,9 @@ if [[ ! "$issue" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 branch="feature/issue-$issue"
+# The checks branch protection requires on main (the job names in .github/workflows/ci.yml). Other
+# checks can finish before GitHub lists these, and a merge tried then is refused with HTTP 405.
+REQUIRED_CHECKS='["check", "e2e"]'
 
 # REST only: cloud sessions block GitHub GraphQL (HTTP 403), which `gh issue|pr <subcommand>` uses.
 
@@ -48,11 +51,12 @@ fi
 # Reads check runs and legacy commit statuses; an API failure prints "error", which the wait loop retries.
 check_state() {
   local runs status
-  runs=$(gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" | jq -rs '
+  runs=$(gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" | jq -rs --argjson required "$REQUIRED_CHECKS" '
     [.[].check_runs[]] as $r |
     if ($r | length) == 0 then "none"
     elif any($r[]; .status != "completed") then "pending"
     elif any($r[]; .conclusion | IN("success", "neutral", "skipped") | not) then "red"
+    elif ($required - [$r[].name]) != [] then "pending"
     else "green" end') || { echo error; return; }
   status=$(gh api "repos/$REPO/commits/$sha/status" --jq '
     if .total_count == 0 then "none" elif .state == "success" then "green" else .state end') || { echo error; return; }

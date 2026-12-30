@@ -7,10 +7,19 @@ RALPH_HOME="$(cd "$(dirname "$0")" && pwd)"
 export RALPH_HOME
 cd "$RALPH_HOME"
 
+# Agents run with this environment, and whatever they print lands in logs/. So take only the two
+# tokens the loop needs from .env, and drop every other .env name the calling shell exported.
 if [ -f .env ]; then
-  set -a
-  . ./.env
-  set +a
+  for name in $(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' .env); do
+    case "$name" in
+      CLAUDE_CODE_OAUTH_TOKEN | GITHUB_TOKEN)
+        value=$(. ./.env > /dev/null 2>&1; printf '%s' "${!name:-}")
+        [ -n "$value" ] && export "$name=$value"
+        ;;
+      *) unset "$name" ;;
+    esac
+  done
+  unset name value
 fi
 # Use the claude.ai login (or CLAUDE_CODE_OAUTH_TOKEN in the cloud), never an API key: a stray
 # key bills API credits instead.
@@ -43,7 +52,13 @@ if [ -n "$ONLY_ISSUE" ] && ! [[ "$ONLY_ISSUE" =~ ^[0-9]+$ ]]; then
 fi
 
 mkdir -p "$LOGS_DIR"
-[ -f "$COST_LEDGER" ] || printf 'date\tissue\tphase\tmodel\tturns\tcost_usd\tseconds\terror\n' > "$COST_LEDGER"
+LEDGER_HEADER=$'date\tissue\tphase\tmodel\tturns\tcost_usd\tseconds\terror\toutput_tokens\tcache_read_tokens\tcache_write_tokens\tagents'
+if [ ! -f "$COST_LEDGER" ]; then
+  printf '%s\n' "$LEDGER_HEADER" > "$COST_LEDGER"
+elif [ "$(head -1 "$COST_LEDGER")" != "$LEDGER_HEADER" ]; then
+  # A ledger from before the token columns: its old rows just have fewer fields.
+  { printf '%s\n' "$LEDGER_HEADER"; tail -n +2 "$COST_LEDGER"; } > "$COST_LEDGER.new" && mv "$COST_LEDGER.new" "$COST_LEDGER"
+fi
 gh label create "$LOCK_LABEL" --repo "$REPO" --color FBCA04 \
   --description "A ralph run is working on this issue" --force > /dev/null 2>&1 || true
 
@@ -93,8 +108,10 @@ phase_instructions() {
 run_claude() {
   local phase=$1 model=$2
   local log_file="$LOGS_DIR/issue-$ISSUE_NUM.$phase.log"
-  local instructions
+  local instructions started
   instructions=$(phase_instructions "$phase")
+  # Keep the log of an earlier run of this phase: its cost is in the ledger, so it stays analyzable.
+  [ -f "$log_file" ] && mv "$log_file" "${log_file%.log}.$(date -r "$log_file" +%Y%m%dT%H%M%S).log"
   echo -e "\n--- Issue #$ISSUE_NUM: phase $phase on $model (log: $log_file) ---"
 
   # stream-json emits one event per line as the run progresses: the raw events go to the
@@ -106,6 +123,7 @@ run_claude() {
   # one plugin they need (caveman, for the reviewer and investigator agents) instead of the user's
   # whole set and hides unused skills. $RALPH_SETTINGS also switches hooks off (the Stop hook
   # already skips ralph runs).
+  started=$(date +%s)
   (cd "$WORKTREE" && CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1 CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS=1 \
     claude --model "$model" --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
     --tools Bash,Read,Edit,Write,Skill,Agent --setting-sources project --settings "$RALPH_SETTINGS" \
@@ -120,21 +138,26 @@ ISSUE TITLE: $ISSUE_TITLE
 
 ISSUE DETAILS & CHECKLIST:
 $ISSUE_BODY
-" 2>&1) | tee "$log_file" | jq --unbuffered -rR '
+" 2>&1) | "$RALPH_HOME/scripts/ralph-redact.py" | tee "$log_file" | jq --unbuffered -rR '
     fromjson? | select(.type == "assistant") | .message.content[]? |
     if .type == "text" then .text
     elif .type == "tool_use" then "  → \(.name) \(.input | tostring | .[0:150])"
     else empty end' || true
 
   # A phase log can hold several claude sessions (the agent stops and is re-invoked after
-  # background work): turns and time sum over all of them, cost is the final cumulative value.
+  # background work): turns sum over all of them; cost, tokens and agents are the final cumulative
+  # values. Time is the wall clock, because the sessions' own durations miss the gaps between them.
   local result
-  result=$(jq -sR '[split("\n")[] | fromjson? | select(type == "object" and .type == "result")] |
+  result=$(jq -sR --argjson seconds "$(($(date +%s) - started))" '[split("\n")[] | fromjson? | select(type == "object" and .type == "result")] |
     select(length > 0) | {turns: (map(.num_turns // 0) | add), cost: (last.total_cost_usd // 0),
-     seconds: ((map(.duration_ms // 0) | add) / 1000 | floor), error: last.is_error}' "$log_file")
+     seconds: $seconds, error: last.is_error,
+     output: ([last.modelUsage[]?.outputTokens] | add // 0),
+     cache_read: ([last.modelUsage[]?.cacheReadInputTokens] | add // 0),
+     cache_write: ([last.modelUsage[]?.cacheCreationInputTokens] | add // 0),
+     agents: ([last.subagent_stats.by_type // {} | to_entries[] | "\(.key):\(.value)"] | join(","))}' "$log_file")
   if [ -n "$result" ]; then
     printf '%s\n' "$result" | jq -r --arg d "$(date -u +%FT%TZ)" --arg i "$ISSUE_NUM" --arg p "$phase" --arg m "$model" \
-      '[$d, $i, $p, $m, .turns, .cost, .seconds, .error] | @tsv' >> "$COST_LEDGER"
+      '[$d, $i, $p, $m, .turns, .cost, .seconds, .error, .output, .cache_read, .cache_write, .agents] | @tsv' >> "$COST_LEDGER"
     ISSUE_COST=$(jq -n "$ISSUE_COST + $(printf '%s\n' "$result" | jq '.cost')")
     printf '%s\n' "$result" | jq -r '"--- phase done: \(.turns) turns, $\(.cost * 100 | round / 100), \(.seconds)s ---"'
   fi

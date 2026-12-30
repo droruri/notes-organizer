@@ -5,6 +5,10 @@
 #   eval "$(scripts/e2e-setup.sh)"
 #   pnpm --filter @notes/web e2e smoke
 #
+# --reuse keeps the running stack and its data and only prints the exports again (about a second
+# instead of a rebuild): for later commands of the same check, whose shell lost the variables. It
+# falls back to a fresh stack when none is running.
+#
 # 1. Starts (or refreshes) THIS worktree's own Supabase stack with `scripts/test-env.sh up --fresh`:
 #    db, auth, rest and kong, the same set CI runs, rebuilt from the migrations and seeded from
 #    supabase/seed.sql, so no data carries over between runs. Never the shared default/alt stack,
@@ -16,6 +20,13 @@
 
 set -uo pipefail
 
+reuse=0
+case "${1:-}" in
+  '') ;;
+  --reuse) reuse=1 ;;
+  *) echo "Usage: $0 [--reuse]" >&2; exit 2 ;;
+esac
+
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root" || exit 1
 
@@ -24,8 +35,12 @@ die() { echo "e2e-setup: $*" >&2; exit 1; }
 
 command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || die "Docker is not running; start Docker and re-run."
 
-say "starting a fresh per-worktree stack"
-scripts/test-env.sh up --fresh >/dev/null || die "test-env failed (see the test-env: line above)."
+if [ "$reuse" = 1 ] && [ -f .env.test ] && scripts/test-env.sh status >/dev/null 2>&1; then
+  say "reusing the running stack and its data"
+else
+  say "starting a fresh per-worktree stack"
+  scripts/test-env.sh up --fresh >/dev/null || die "test-env failed (see the test-env: line above)."
+fi
 
 env_value() { sed -n "s/^$1=//p" .env.test | head -1; }
 db_url=$(env_value DATABASE_URL)

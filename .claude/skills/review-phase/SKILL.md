@@ -14,23 +14,23 @@ If `$ARGUMENTS` is not a single issue number, stop and ask for one.
    the progress file, "If blocked") exactly as written there, with the changes below.
 
 2. **Find the PR** (step 0): `gh pr list --state open --head feature/issue-$ARGUMENTS --json number,url`.
-   No open PR → stop and say so; this skill reviews, it doesn't build. Check out the PR branch
-   and `git pull`.
+   No open PR → stop and say so; this skill reviews, it doesn't build. Check out the PR branch,
+   `git pull`, and `git fetch origin main` (the diffs below compare with it).
 
 3. **Always run both reviewers** — this skill is an explicit request for a full review, so skip
    step 8's "under ~150 lines" shortcut. Launch two `caveman:cavecrew-reviewer` Agents **in one
    message** (parallel). Give each:
    - the issue number, title and acceptance criteria (copy them from the body, don't paraphrase);
-   - the diff command `git diff main...HEAD -- . ':!pnpm-lock.yaml'` (not the diff itself);
+   - the diff command `git diff origin/main...HEAD -- . ':!pnpm-lock.yaml'` (not the diff itself);
    - its axis: **Standards** (conventions in `CLAUDE.md`) or **Spec** (does the diff meet every
      acceptance criterion; name any criterion with no code or no test);
    - the limits from step 8: run the diff command once, open other files only to confirm a
      suspected finding, at most ~10 tool calls, one line per finding;
    - the required header: its reply must start with `issue #$ARGUMENTS` and the output of
-     `git diff --stat main...HEAD -- . ':!pnpm-lock.yaml'`.
+     `git diff --stat origin/main...HEAD -- . ':!pnpm-lock.yaml'`.
 
 4. **Check the reviewers looked at the right thing** (step 8 guard). Compare each header with
-   `git diff --name-only main...HEAD -- . ':!pnpm-lock.yaml'`. Wrong issue or files outside the
+   `git diff --name-only origin/main...HEAD -- . ':!pnpm-lock.yaml'`. Wrong issue or files outside the
    diff → discard that reviewer's output and re-run it once. Second mismatch → "If blocked".
 
 5. **Verify every finding before acting.** Open the cited lines and decide:
