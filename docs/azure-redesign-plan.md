@@ -80,7 +80,8 @@ Values change in place; names stay, except one addition.
 | `--surface-hover` | `#E6E6E6` | `#363636` | Hover and the selected note |
 | `--fg` / `--muted` | `#1C1C1C` / `#5C5C5C` | `#F2F2F2` / `#ABABAB` | Text |
 | `--line` / `--line-strong` | `#E3E3E3` / `#858585` | `#303030` / `#7E7E7E` | Dividers / field edges |
-| `--r-sm` `--r-md` `--r-lg` `--r-xl` | 4 / 4 / 6 / 14 px | same | Squarer corners; sheets keep a soft top |
+| `--r-sm` `--r-md` `--r-lg` `--r-xl` | 4 / 4 / 6 / 14 px | same | Squarer corners on surfaces and fields; sheets keep a soft top. Buttons, switches and tags are pills and icon buttons are circles, as in Makarya |
+| `--r-full` `--r-tag` `--r-segment` `--r-segmented` | 999 / 12 / 22 / 25 px | same | Round ends: buttons and chips / tags / a switch's segments / its frame. The last three are fixed because they can wrap |
 
 - Measured contrast: white on azure 5.67; muted on the selected note 5.36 light and 5.26 dark; accent ink on it 5.98 and 6.08; field edges at least 3.6.
 - `--marker`, `--danger`, `--ok`, `--warn` and the category palette keep their values.

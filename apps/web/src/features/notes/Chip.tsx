@@ -19,7 +19,7 @@ export function Chip({
   isNew?: boolean;
   /** Soft-deleted taxonomy: greyed, but still selectable as a filter. */
   deleted?: boolean;
-  /** Tag look: square corners and a CSS-drawn `#`; categories stay round pills. */
+  /** Tag look: a pill with a CSS-drawn `#`, which tells it apart from a category. */
   tag?: boolean;
   /** Category palette key: the chip takes the category's colors, and a ring plus a check when selected. */
   color?: CategoryColor;

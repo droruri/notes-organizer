@@ -47,7 +47,7 @@ export function NoteCardHeader({
           aria-controls={expanded ? detailsId : undefined}
           aria-label={t(expanded ? 'notes.collapse' : 'notes.expand')}
           onClick={onToggle}
-          className="-my-2 -me-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted"
+          className="-my-2 -me-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted"
         >
           <span
             className={`motion-safe:transition-transform motion-safe:duration-150 ${
