@@ -1,9 +1,9 @@
-import { Readability } from '@mozilla/readability';
 import { videoEmbed, youtubeId, vimeoId, type LinkContext, type LinkPreview } from '@notes/shared';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { errorSummary, log } from '../../requestLog';
+import { readPage, readParagraphs, type Page } from './page';
 
 // The one safe fetch path for links: `GET /links/preview` and Claude's link reading both use it.
 // Only public http(s) hosts, checked on every redirect hop; bounded time and size; cached.
@@ -11,11 +11,10 @@ import { errorSummary, log } from '../../requestLog';
 const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 5_000;
 const READER_TIMEOUT_MS = 10_000;
+const PARSE_TIMEOUT_MS = 3_000;
 const MAX_BYTES = 2 * 1024 * 1024;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const CACHE_MAX = 200;
-const TEXT_FOR_CLAUDE = 4_000;
-const MAX_PARAGRAPHS = 300;
 const BLOCKED_STATUS = new Set([403, 429, 503]);
 const BOT_UA = 'Mozilla/5.0 (compatible; NotesOrganizer/1.0; link preview)';
 const BROWSER_UA =
@@ -53,13 +52,8 @@ type Ctx = { signal: AbortSignal; onFallback: () => void };
 type Fetched = { status: number; url: string; type: string; text: string };
 /** What one uncached read reports in its `link read` line. */
 type ReadStats = { parseMs: number; htmlChars: number; via: 'direct' | 'jina' };
-type Parsed = {
-  title: string | null;
-  description: string | null;
-  image: string | null;
-  siteName: string | null;
-  paragraphs: string[];
-};
+/** A successful read. `parsed` is set for articles; its `paragraphs` once read for reader view. */
+type Read = LinkContext & { parsed?: Page & { paragraphs?: string[] } };
 
 class UnsafeUrl extends Error {}
 
@@ -152,90 +146,6 @@ export function isPublicAddress(address: string): boolean {
 const defaultLookup = async (host: string): Promise<string[]> =>
   (await dnsLookup(host, { all: true })).map((a) => a.address);
 
-function decodeEntities(s: string): string {
-  return s.replace(/\s+/g, ' ').trim();
-}
-
-function metaOf(doc: Document, ...names: string[]): string | null {
-  for (const name of names) {
-    for (const el of doc.querySelectorAll('meta')) {
-      const key = el.getAttribute('property') ?? el.getAttribute('name');
-      if (key?.toLowerCase() === name) {
-        const content = decodeEntities(el.getAttribute('content') ?? '');
-        if (content !== '') return content;
-      }
-    }
-  }
-  return null;
-}
-
-function absolute(href: string | null, base: string): string | null {
-  if (href === null) return null;
-  try {
-    const u = new URL(href, base);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * `html` without its scripts, which nothing here reads and which are most of a heavy page (a
- * YouTube page shrinks from 1.5 MB to about 20 KB). Splitting keeps it linear on hostile markup.
- */
-function withoutScripts(html: string): string {
-  return html
-    .split(/<script\b/i)
-    .map((part, i) => {
-      if (i === 0) return part;
-      const close = part.search(/<\/script/i);
-      const end = close === -1 ? -1 : part.indexOf('>', close);
-      return end === -1 ? '' : part.slice(end + 1);
-    })
-    .join('');
-}
-
-// jsdom is loaded on first use: importing it is over half the API's boot time, and a slow boot
-// makes Render's wake from sleep fail (503 hibernate-wake-error) before the server listens.
-async function parseDocument(html: string, pageUrl: string) {
-  const { JSDOM } = await import('jsdom');
-  return { JSDOM, doc: new JSDOM(withoutScripts(html), { url: pageUrl }).window.document };
-}
-
-const descriptionOf = (doc: Document) =>
-  metaOf(doc, 'og:description', 'twitter:description', 'description');
-
-// Parsing is synchronous, so on Render's small CPU it stalls every request and the read budget's
-// timer: parse each page once.
-export async function parsePage(html: string, pageUrl: string): Promise<Parsed> {
-  const { JSDOM, doc } = await parseDocument(html, pageUrl);
-  const titleTag = decodeEntities(doc.querySelector('title')?.textContent ?? '');
-  const title = metaOf(doc, 'og:title', 'twitter:title') ?? (titleTag === '' ? null : titleTag);
-  const description = descriptionOf(doc);
-  const image = absolute(metaOf(doc, 'og:image', 'twitter:image'), pageUrl);
-  const siteName = metaOf(doc, 'og:site_name');
-  let paragraphs: string[] = [];
-  try {
-    // Readability mutates the document it is given, so the fields above are read first.
-    const article = new Readability(doc).parse();
-    if (article?.content) {
-      const body = new JSDOM(article.content).window.document;
-      paragraphs = [...body.querySelectorAll('p, li, blockquote, h1, h2, h3, h4')]
-        .map((el) => decodeEntities(el.textContent ?? ''))
-        .filter((p) => p !== '');
-      if (paragraphs.length === 0) {
-        paragraphs = (article.textContent ?? '')
-          .split(/\n+/)
-          .map(decodeEntities)
-          .filter((p) => p !== '');
-      }
-    }
-  } catch {
-    // Readability failed on odd markup: the meta fields still make a card.
-  }
-  return { title, description, image, siteName, paragraphs: paragraphs.slice(0, MAX_PARAGRAPHS) };
-}
-
 async function readCapped(res: Response): Promise<string> {
   if (!res.body) return '';
   const reader = res.body.getReader();
@@ -255,6 +165,9 @@ async function readCapped(res: Response): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
+const parseSignal = (ctx: Ctx) =>
+  AbortSignal.any([ctx.signal, AbortSignal.timeout(PARSE_TIMEOUT_MS)]);
+
 const OEmbed = z.object({
   title: z.string().optional(),
   author_name: z.string().optional(),
@@ -269,7 +182,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
   const budgetMs = options.budgetMs ?? 6_000;
   const fallbackBudgetMs = options.fallbackBudgetMs ?? 15_000;
   const jinaApiKey = options.jinaApiKey?.trim() ? options.jinaApiKey.trim() : undefined;
-  const cache = new Map<string, { at: number; value: LinkContext & { parsed?: Parsed } }>();
+  const cache = new Map<string, { at: number; value: Read }>();
 
   const cacheGet = (key: string) => {
     const hit = cache.get(key);
@@ -282,7 +195,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     cache.set(key, hit);
     return hit.value;
   };
-  const cacheSet = (key: string, value: LinkContext & { parsed?: Parsed }) => {
+  const cacheSet = (key: string, value: Read) => {
     cache.delete(key);
     cache.set(key, { at: now(), value });
     while (cache.size > CACHE_MAX) {
@@ -394,7 +307,8 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     url: string,
     ctx: Ctx,
     stats: ReadStats,
-  ): Promise<LinkContext & { parsed?: Parsed }> {
+    withReader: boolean,
+  ): Promise<Read> {
     const failed: LinkContext = { url, ok: false };
     if (youtubeId(url)) {
       const meta = await oembed(
@@ -404,8 +318,10 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
       if (!meta?.title) return failed;
       const page = await fetchPage(url, ctx);
       const description = page
-        ? await measureParse(stats, page.text, async () =>
-            descriptionOf((await parseDocument(page.text, page.url)).doc),
+        ? await measureParse(
+            stats,
+            page.text,
+            async () => (await readPage(page.text, page.url, parseSignal(ctx))).description,
           )
         : null;
       return {
@@ -432,23 +348,27 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     }
     const page = await fetchPage(url, ctx);
     if (!page) return failed;
-    const parsed = await measureParse(stats, page.text, () => parsePage(page.text, page.url));
-    const text = parsed.paragraphs.join('\n').slice(0, TEXT_FOR_CLAUDE);
-    if (parsed.title === null && parsed.description === null && text === '') return failed;
+    const parsed = await measureParse(stats, page.text, async () => ({
+      ...(await readPage(page.text, page.url, parseSignal(ctx))),
+      ...(withReader ? { paragraphs: await readParagraphs(page.text, page.url) } : {}),
+    }));
+    const { title, description, siteName, text, paragraphs } = parsed;
+    if (title === null && description === null && text === '' && !paragraphs?.length) return failed;
     return {
       url,
       ok: true,
-      ...(parsed.title ? { title: parsed.title } : {}),
-      ...(parsed.description ? { description: parsed.description } : {}),
-      ...(parsed.siteName ? { siteName: parsed.siteName } : {}),
+      ...(title ? { title } : {}),
+      ...(description ? { description } : {}),
+      ...(siteName ? { siteName } : {}),
       ...(text ? { text } : {}),
       parsed,
     };
   }
 
-  async function readWith(url: string, ctx: Ctx): Promise<LinkContext & { parsed?: Parsed }> {
+  /** A cached read serves every caller, except the reader view when it has no paragraphs. */
+  async function readWith(url: string, ctx: Ctx, withReader = false): Promise<Read> {
     const hit = cacheGet(url);
-    if (hit) return hit;
+    if (hit && (!withReader || hit.parsed?.paragraphs)) return hit;
     const started = performance.now();
     const stats: ReadStats = { parseMs: 0, htmlChars: 0, via: 'direct' };
     // `ctx` is shared by every link of a note, so the route taken is recorded per read.
@@ -458,7 +378,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     };
     let ok = false;
     try {
-      const value = await readUncached(url, { ...ctx, onFallback }, stats);
+      const value = await readUncached(url, { ...ctx, onFallback }, stats, withReader);
       ok = value.ok;
       if (ok) cacheSet(url, value);
       return value;
@@ -470,8 +390,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
     }
   }
 
-  const strip = ({ parsed: _parsed, ...context }: LinkContext & { parsed?: Parsed }): LinkContext =>
-    context;
+  const strip = ({ parsed: _parsed, ...context }: Read): LinkContext => context;
   const standalone = (): { ctx: Ctx; done: () => void } => {
     const controller = new AbortController();
     return {
@@ -486,7 +405,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
       if (embedUrl) return { kind: 'video', embedUrl };
       const { ctx, done } = standalone();
       try {
-        const value = await readWith(url, ctx);
+        const value = await readWith(url, ctx, withReader);
         if (!value.ok || !value.parsed) return null;
         const { title, description, image, siteName, paragraphs } = value.parsed;
         return {
@@ -495,7 +414,7 @@ export function createLinkReader(options: LinkReaderOptions = {}): LinkReader {
           description,
           image,
           siteName,
-          ...(withReader ? { paragraphs } : {}),
+          ...(withReader ? { paragraphs: paragraphs ?? [] } : {}),
         };
       } finally {
         done();
