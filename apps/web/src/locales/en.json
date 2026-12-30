@@ -41,7 +41,6 @@
     "suggesting": "Claude is thinking…",
     "empty": "No notes yet",
     "noMatches": "No notes match the filter",
-    "draft": "Draft",
     "submit": "Save",
     "submitting": "Saving…",
     "submittingSlow": "Still working, this is taking a while…",
@@ -125,7 +124,6 @@
     "editTitle": "Edit note",
     "suggested": "Suggested by Claude",
     "formSettings": {
-      "open": "Settings",
       "title": "Settings",
       "save": "Save settings",
       "cancel": "Cancel",
@@ -339,7 +337,6 @@
   "taxonomy": {
     "menu": "Categories & tags",
     "title": "Categories & tags",
-    "back": "Back",
     "loading": "Loading…",
     "newCategory": "New category",
     "addCategory": "Add category",
@@ -372,7 +369,6 @@
     },
     "importance": {
       "labelFor": "Default importance for {{name}}",
-      "label": "Default importance",
       "none": "None",
       "important": "Important",
       "not_important": "Not important",
@@ -390,7 +386,6 @@
   "users": {
     "menu": "Users",
     "title": "Users",
-    "back": "Back",
     "admin": "Admin",
     "emailLabel": "Google email",
     "adminCheckbox": "Admin",
@@ -462,7 +457,6 @@
     "dialogHint_one": "{{count}} note was written offline. Open it to review and send.",
     "dialogHint_other": "{{count}} notes were written offline. Open one to review and send.",
     "voiceNote": "Voice note",
-    "send": "Send",
     "later": "Later",
     "deleteItem": "Delete {{name}}",
     "deleteAll": "Delete all",
@@ -508,8 +502,7 @@
     "filter": "Snoozed",
     "button": "Snooze",
     "until": "Snoozed until {{date}}",
-    "toast": "Snoozed until {{date}}",
-    "woke": "Note is back"
+    "toast": "Snoozed until {{date}}"
   },
   "reminders": {
     "title": "Reminders",

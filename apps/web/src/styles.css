@@ -281,7 +281,7 @@
     color: var(--fg);
     font: inherit;
     font-size: 1rem;
-    transition-property: border-color, box-shadow;
+    transition-property: border-color;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
   }
@@ -290,9 +290,9 @@
     opacity: 1;
   }
   .field:focus-visible {
-    outline: none;
     border-color: var(--accent-ink);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-ink) 22%, transparent);
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 1px;
   }
   textarea.field {
     resize: vertical;
@@ -739,9 +739,6 @@
       background: var(--surface-hover);
     }
   }
-  .menu-trigger[aria-expanded='true'] {
-    background: var(--surface-hover);
-  }
   .menu-item:focus-visible {
     outline-offset: -2px;
   }
@@ -752,11 +749,6 @@
     .menu-item-danger:hover {
       background: var(--danger-soft);
     }
-  }
-  .menu-sep {
-    height: 1px;
-    margin: 0.375rem 0.75rem;
-    background: var(--line);
   }
   /* Language row: label at the start, a compact segmented control inset from the row edge. */
   .menu-lang {
@@ -868,15 +860,11 @@
 @layer components {
   .enter-fade,
   .enter-rise,
-  .enter-pop,
   .enter-drawer,
   .enter-sheet {
     transition-property: opacity, translate, scale;
     transition-duration: 300ms;
     transition-timing-function: var(--ease-out);
-  }
-  .enter-pop {
-    transition-duration: 150ms;
   }
   .enter-drawer,
   .enter-sheet {
@@ -885,7 +873,6 @@
   @starting-style {
     .enter-fade,
     .enter-rise,
-    .enter-pop,
     .enter-drawer,
     .enter-sheet {
       opacity: 0;
@@ -895,9 +882,6 @@
     @starting-style {
       .enter-rise {
         translate: 0 12px;
-      }
-      .enter-pop {
-        scale: 0.96;
       }
       .enter-sheet {
         translate: 0 100%;

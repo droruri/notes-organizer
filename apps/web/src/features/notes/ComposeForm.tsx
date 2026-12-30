@@ -79,7 +79,7 @@ export function ComposeForm({
         }
       />
       {!online && <Notice tone="info">{t('offline.banner')}</Notice>}
-      <div className="enter-rise card flex flex-col gap-3 p-3 transition-[box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--accent-ink)]">
+      <div className="enter-rise card flex flex-col gap-3 p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-ink">
         <input
           value={title}
           onChange={(e) => onTitle(e.target.value)}
