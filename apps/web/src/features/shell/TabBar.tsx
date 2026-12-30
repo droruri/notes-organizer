@@ -27,7 +27,7 @@ export function TabBar({ onPick, dueCount }: { onPick: (id: NavId) => void; dueC
             onClick={() => onPick(item.id)}
             className="flex h-[var(--tab-h)] min-w-11 flex-1 touch-manipulation items-center justify-center active:opacity-60"
           >
-            <span className="bg-accent grid size-11 place-items-center rounded-[var(--r-lg)] text-[var(--accent-fg)]">
+            <span className="bg-accent grid size-11 place-items-center rounded-full text-[var(--accent-fg)]">
               <Icon name={item.icon} size={26} />
             </span>
           </button>

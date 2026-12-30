@@ -57,7 +57,7 @@ export const NoteRow = memo(function NoteRow({
           })}
           disabled={statusPending || !online}
           onClick={() => onStatus(note, nextStatus(tracked, hiddenStatuses))}
-          className="flex size-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
         >
           <StatusMark status={tracked} />
         </button>
