@@ -403,6 +403,81 @@ describe('link reader logging', () => {
   });
 });
 
+describe('link read logging', () => {
+  const SECRET = 'abc123';
+  const HTML = '<title>Page</title><p>Some words.</p>';
+  const page = (status: number) =>
+    new Response(HTML, { status, headers: { 'content-type': 'text/html' } });
+  const linkAt = (host: string) => `https://${host}/private/path?token=${SECRET}`;
+
+  /** Reads `urls` in order through one reader inside a request, and returns its `link read` lines. */
+  async function readLines(urls: string[]) {
+    const reader = createLinkReader({
+      jinaApiKey: 'k',
+      lookup: async () => ['93.184.216.34'],
+      fetch: async (input) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        if (url.includes('missing.test')) return page(404);
+        return page(url.includes('blocked.test') ? 403 : 200);
+      },
+      readerFetch: async () => page(200),
+    });
+    const { app, lines } = capture(allowListDb);
+    app.get('/read', async () => {
+      for (const url of urls) await reader.read(url);
+      return {};
+    });
+    await app.inject({ method: 'GET', url: '/read' });
+    await app.close();
+    expect(JSON.stringify(lines)).not.toContain(SECRET);
+    expect(JSON.stringify(lines)).not.toContain('/private/path');
+    return lines.filter((l) => l.msg === 'link read');
+  }
+
+  const timings = { ms: expect.any(Number), parseMs: expect.any(Number) };
+
+  it('logs a read with its timings, size and route, and nothing for a cache hit', async () => {
+    const read = await readLines([linkAt('ok.test'), linkAt('ok.test')]);
+    expect(read).toHaveLength(1);
+    expect(read[0]).toMatchObject({
+      level: 30,
+      step: 'link',
+      host: 'ok.test',
+      ok: true,
+      htmlChars: HTML.length,
+      via: 'direct',
+      ...timings,
+    });
+  });
+
+  it('logs a failed read with ok: false', async () => {
+    const read = await readLines([linkAt('missing.test')]);
+    expect(read).toEqual([
+      expect.objectContaining({
+        step: 'link',
+        host: 'missing.test',
+        ok: false,
+        htmlChars: 0,
+        parseMs: 0,
+        via: 'direct',
+      }),
+    ]);
+  });
+
+  it('logs a Jina read as via jina, only for the link that needed it', async () => {
+    const read = await readLines([linkAt('blocked.test'), linkAt('ok.test')]);
+    expect(read).toEqual([
+      expect.objectContaining({
+        host: 'blocked.test',
+        ok: true,
+        via: 'jina',
+        htmlChars: HTML.length,
+      }),
+      expect.objectContaining({ host: 'ok.test', via: 'direct' }),
+    ]);
+  });
+});
+
 describe('LogEnv', () => {
   it('defaults to info and rejects unknown levels', () => {
     expect(LogEnv.parse({}).LOG_LEVEL).toBe('info');
