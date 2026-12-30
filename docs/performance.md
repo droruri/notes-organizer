@@ -114,7 +114,7 @@ asserts only ceilings of about 3× the baseline, so slow runners do not flake.
 Re-run:
 
 ```sh
-pnpm --filter @notes/web e2e perf.e2e.ts --project chromium
+pnpm --filter @notes/web e2e perf.e2e.ts --project perf --no-deps
 ```
 
 ### Baseline

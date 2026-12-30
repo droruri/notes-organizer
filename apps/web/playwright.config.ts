@@ -25,6 +25,9 @@ const SETTINGS_SPECS = ['form-settings.e2e.ts', 'quick-actions.e2e.ts', 'categor
 // Signing out revokes every session of the dev user on the server, so a spec running alongside that
 // has to refresh its token (expired-session) would be signed out too.
 const SIGN_OUT_SPECS = ['menu.e2e.ts', 'auth-session.e2e.ts'];
+// Tops the shared dev user up to 300 notes, which pushes any other spec's new card off the list's
+// first page (50), so it runs alone after everything else. Alone also keeps its timings honest.
+const PERF_SPEC = 'perf.e2e.ts';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -36,7 +39,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: devices['Desktop Chrome'],
-      testIgnore: [...SETTINGS_SPECS, ...SIGN_OUT_SPECS, ...WORKSPACE_SPECS],
+      testIgnore: [...SETTINGS_SPECS, ...SIGN_OUT_SPECS, ...WORKSPACE_SPECS, PERF_SPEC],
     },
     ...WORKSPACE_SPECS.map((spec, i) => ({
       name: `workspaces-${i + 1}`,
@@ -52,6 +55,12 @@ export default defineConfig({
       use: devices['Desktop Chrome'],
       testMatch: [...SETTINGS_SPECS, ...SIGN_OUT_SPECS],
       dependencies: [`workspaces-${WORKSPACE_SPECS.length}`],
+    },
+    {
+      name: 'perf',
+      use: devices['Desktop Chrome'],
+      testMatch: PERF_SPEC,
+      dependencies: ['settings'],
     },
   ],
   webServer: [
