@@ -132,7 +132,14 @@ Supabase stack, installs the Playwright browser, picks free ports), so a port cl
 browser is no reason to split. It replies with `pass|fail` lines, screenshot paths and
 `E2E_RESULT: pass|fail|setup-failed`. iOS simulator and computer-use checks for non-web stay yours.
 - `pass`: put the verdict lines and screenshot paths in the PR (or the issue comment when closing).
-- `fail`: a product bug. Fix it and re-run the agent. A `fail` is never a reason to split.
+- `fail`: a product bug. Fix it and re-run the agent. A `fail` is never a reason to split. The one
+  exception is a defect `main` already has: see "Defects already on `main`".
+- **Prompt it with what you know**: the changed files, the specs that cover them, and only the
+  criteria to check. It starts with no context and otherwise reads all of that again.
+- **Model:** a first check runs on the agent's own model. Pass `model: haiku` for a **re-check**: the
+  same criteria again after a fix, or a check in `review` of what `build` already had checked. In
+  the prompt, name only the criteria and the viewport / theme / direction combinations that failed or
+  that the fix can affect.
 - `setup-failed` (in practice Docker isn't running): the only case where a browser check is split to
   `needs-human`. Paste the agent's failure line into the new issue.
 
@@ -186,6 +193,17 @@ remain at the step 2 audit, close the parent as described there.
 
 If creating the issue fails, fall back to "If blocked" below instead of dropping the human work.
 
+## Defects already on `main`
+
+A defect that a check or reviewer finds, but that `main` has too and no acceptance criterion asks to
+fix, is not this issue's work and never blocks it, even when the fix needs a decision:
+
+1. Confirm it on `origin/main` (the same code is there, or the same check fails there).
+2. Search for an existing issue, else open one with what is wrong, how to see it and the options.
+   Label it `ready-for-agent`, or `needs-human` if a person has to choose.
+3. Note `on main: #M` in the progress file and the PR, count the criterion as met apart from that
+   defect, and carry on.
+
 ## If blocked
 
 If the **whole issue** is blocked and cannot be split (a decision only the user can make, a result
@@ -202,13 +220,17 @@ there is one, else on the issue) with what is done and the exact next step, and 
 - Read only the sections of `docs/plan.md` the issue body names (`grep -n "^##" docs/plan.md`, then
   `sed -n` the relevant range). Never read `docs/architecture.he.html` unless the issue is about it.
 - Never read old session transcripts (`~/.claude/projects/**/*.jsonl`); use step 0 to resume.
-- Exclude `pnpm-lock.yaml` from diffs: `git diff main...HEAD -- . ':!pnpm-lock.yaml'`.
+- Exclude `pnpm-lock.yaml` from diffs: `git diff origin/main...HEAD -- . ':!pnpm-lock.yaml'`.
+  Always `origin/main`, never plain `main`: the local branch isn't updated during a run, so it
+  would show other tickets' merged work as this diff.
 - Pipe noisy output through `tail` (installs, test runs, CI logs) and chain related commands in
   one Bash call instead of many small ones.
-- Budget: a `build` session should finish in about 20 turns. Past measurements put most of the
-  cost in builds with 30+ turns, because each turn re-sends the whole context.
-- **Batch tool calls — this is required, not a suggestion.** Every turn re-sends the whole
-  context, so the number of turns is the main cost. Whenever you need several reads, greps or
+- **What costs money is new content**: text and images entering a context (about half of the cost
+  measured on `epic:azure-redesign`), then output (30%). Re-sending old context was 17%. So print only
+  what you need: a line range or a `grep`, not a whole file; the failing lines, not the full log.
+- Never print environment variables (`env`, `printenv`, `export -p`) or `.env`: logs are kept.
+- Budget: a `build` session should finish in about 20 turns.
+- **Batch tool calls — this is required, not a suggestion.** It saves time on every turn. Whenever you need several reads, greps or
   independent commands, issue them **all in one message** as parallel tool calls. A turn with a
   single Read followed by another single Read is a mistake.
 - Read each file **once**. Don't re-read a file after editing it — the Edit succeeded or errored.

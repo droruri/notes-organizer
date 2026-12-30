@@ -62,7 +62,7 @@ You cannot launch agents yourself. Wherever ralph/*.md (or a skill it tells you 
 such as /mattpocock-skills:code-review) says to spawn an Agent, do this instead: write the
 progress file, then end your reply with one block per agent to launch, and stop:
 
-AGENT_REQUEST type=<subagent_type>
+AGENT_REQUEST type=<subagent_type> [model=<model, only if the instructions name one>]
 <the full prompt that agent should get>
 END_AGENT_REQUEST
 
@@ -84,7 +84,7 @@ When the phase is finished (or you stopped under "If blocked"), end with
 Read the phase agent's last reply:
 
 - **`AGENT_REQUEST` blocks** → launch every requested agent **in one message**, so they run in
-  parallel, with the requested `subagent_type` and prompt. Then load `SendMessage` (ToolSearch
+  parallel, with the requested `subagent_type`, `model` (if given) and prompt. Then load `SendMessage` (ToolSearch
   `select:SendMessage`) and send the combined replies to the **same** phase agent, one section
   per agent:
 

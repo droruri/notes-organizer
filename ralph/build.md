@@ -47,19 +47,22 @@
      skills and follow them for every file you write. Where one of them conflicts with `CLAUDE.md`,
      `apps/web/CLAUDE.md` or `apps/api/CLAUDE.md` (file naming, error/response shapes, layout),
      the repo rule wins.
-   - Run the `/mattpocock-skills:tdd` skill: write failing tests covering the missing criteria,
-     then write the code until they pass (red → green → refactor).
+   - UI work: of the UI skills `apps/web/CLAUDE.md` lists, `ui-ux-pro-max` and
+     `vercel-react-best-practices` are not installed in ralph runs. Don't try to load them.
+   - Work test-first: write failing tests covering the missing criteria, then write the code until
+     they pass (red → green → refactor). Test behavior through the public interface, not internals.
    - While coding, run the single test file you're working on (not the whole suite) — step 6
      runs the related tests once. Use the dot reporter and cap the output:
      `pnpm --filter <pkg> exec vitest run <file> --reporter=dot 2>&1 | tail -30`. Only if that
      shows a failure you can't read, re-run that one file with `--reporter=verbose | tail -80`. Don't run the full typecheck after each edit; step 6 runs it once.
    - Work in batches: read all the files you need in one go, write the related test and code
      files together, then run the tests — not one file per turn.
-   - (This replaces `/mattpocock-skills:implement`, which only a human can invoke.)
 
 6. **Local Checks**:
    - From the repo root run `scripts/ralph-checks.sh` and fix everything until green. It runs lint,
-     typecheck, and only the tests related to files changed against `origin/main` (per package).
+     typecheck, the web bundle budget, and only the tests related to files this branch changed (per
+     package). Over budget on purpose → raise that line in `apps/web/bundle-budget.txt` as
+     `docs/performance.md` says, and give the reason in the PR.
      The `pre-push` hook runs the full suite (unit + DB-backed API) at step 7, so do not run
      `pnpm test` / `pnpm -r test` yourself. If the push is refused, fix what the hook reports.
    - Lint and typecheck run once per session: the Stop hook skips its re-check in ralph runs.
@@ -68,6 +71,6 @@
    - Commit changes, push the branch to GitHub, and open a Pull Request targeting `main`.
    - Browser checks: for a UI change or a browser criterion, spawn the `e2e` agent with the criteria and
      the worktree path before opening the PR; its verdict lines and screenshot paths go in the PR body.
-     On `fail`, fix the product bug and re-run it (at most 2 re-runs, then record the open failure in the progress file and go on); only `E2E_RESULT: setup-failed` splits the check.
+     On `fail`, fix the product bug and re-run it with `model: haiku`, for the failed criteria only (at most 2 re-runs, then record the open failure in the progress file and go on); only `E2E_RESULT: setup-failed` splits the check.
    - Set the PR body to include `Closes #<ISSUE_NUMBER>`. If you split out human-only work, the
      body also names each follow-up issue (`Human-only items moved to #M`).
