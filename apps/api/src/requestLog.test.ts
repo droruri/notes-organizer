@@ -416,7 +416,7 @@ describe('link read logging', () => {
       jinaApiKey: 'k',
       lookup: async () => ['93.184.216.34'],
       fetch: async (input) => {
-        const url = String(input);
+        const url = input instanceof Request ? input.url : input.toString();
         if (url.includes('missing.test')) return page(404);
         return page(url.includes('blocked.test') ? 403 : 200);
       },
