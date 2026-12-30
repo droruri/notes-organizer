@@ -187,6 +187,21 @@ describe('NoteList', () => {
       screen.getByRole('button', { name: 'Done (3)' });
     });
 
+    it('keeps an expanded card expanded when the first done note arrives, and when it leaves', () => {
+      const open = [mk(1, 'todo'), mk(2, 'todo')];
+      const list = (notes: Note[]) => (
+        <NoteList {...props} notes={notes} filtered={false} foldDone />
+      );
+      const { rerender } = render(list(open));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Expand' })[0] as HTMLElement);
+      rerender(list([...open, mk(3, 'done')]));
+      screen.getByRole('button', { name: 'Done (1)' });
+      expect(screen.getAllByRole('button', { name: 'Collapse' })).toHaveLength(1);
+      rerender(list(open));
+      expect(screen.queryByRole('button', { name: /^Done \(/ })).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Collapse' })).toHaveLength(1);
+    });
+
     it('stays flat without foldDone or with only done notes', () => {
       const { rerender } = render(
         <NoteList {...props} notes={[mk(1, 'todo'), mk(2, 'done')]} filtered={false} />,

@@ -39,7 +39,7 @@ export const NoteList = memo(function NoteList({
   /** Id of the note whose status save is pending. */
   statusPendingId?: string | undefined;
   /** Shown as the empty state's action when there are no notes at all. */
-  onAdd?: () => void;
+  onAdd?: (() => void) | undefined;
   /** Workspace id → name; set only when notes from every workspace are listed. */
   workspaceNames?: Map<string, string> | undefined;
   /** The note open in the detail pane. */
@@ -53,7 +53,8 @@ export const NoteList = memo(function NoteList({
   const split = useMemo(() => {
     if (!foldDone) return null;
     const open = notes.filter((n) => n.status !== 'done');
-    if (open.length === 0 || open.length === notes.length) return null;
+    // Only done notes: nothing to fold them behind, so they are the list.
+    if (open.length === 0) return { open: notes, done: [] };
     return { open, done: notes.filter((n) => n.status === 'done') };
   }, [notes, foldDone]);
   const { shown, more, sentinel } = usePaging(notes);
@@ -65,6 +66,8 @@ export const NoteList = memo(function NoteList({
     [notes, categoryOrder],
   );
   if (split) {
+    // Same tree with or without done notes: otherwise the first one to arrive (a sync can bring it)
+    // would remount every card and close the expanded ones.
     return (
       <div className="flex flex-col gap-3">
         <NoteList
@@ -80,23 +83,26 @@ export const NoteList = memo(function NoteList({
           statusPendingId={statusPendingId}
           workspaceNames={workspaceNames}
           selectedId={selectedId}
+          onAdd={onAdd}
         />
-        <Section title={t('notes.status.done')} count={split.done.length} collapsible>
-          <NoteList
-            notes={split.done}
-            filtered={filtered}
-            taxonomy={taxonomy}
-            today={today}
-            onOpen={onOpen}
-            onStatus={onStatus}
-            onToggleItem={onToggleItem}
-            onSnooze={onSnooze}
-            hiddenStatuses={hiddenStatuses}
-            statusPendingId={statusPendingId}
-            workspaceNames={workspaceNames}
-            selectedId={selectedId}
-          />
-        </Section>
+        {split.done.length > 0 && (
+          <Section title={t('notes.status.done')} count={split.done.length} collapsible>
+            <NoteList
+              notes={split.done}
+              filtered={filtered}
+              taxonomy={taxonomy}
+              today={today}
+              onOpen={onOpen}
+              onStatus={onStatus}
+              onToggleItem={onToggleItem}
+              onSnooze={onSnooze}
+              hiddenStatuses={hiddenStatuses}
+              statusPendingId={statusPendingId}
+              workspaceNames={workspaceNames}
+              selectedId={selectedId}
+            />
+          </Section>
+        )}
       </div>
     );
   }
