@@ -175,7 +175,7 @@ function pageCollector(tokenizerOf: () => Tokenizer) {
  */
 export async function readPage(html: string, pageUrl: string, signal: AbortSignal): Promise<Page> {
   const collector = pageCollector(() => tokenizer);
-  const tokenizer: Tokenizer = new Tokenizer({}, collector.handler);
+  const tokenizer = new Tokenizer({}, collector.handler);
   for (let at = 0; ; at += CHUNK_CHARS) {
     const last = at + CHUNK_CHARS >= html.length;
     tokenizer.write(html.slice(at, at + CHUNK_CHARS), last);
@@ -209,24 +209,29 @@ export async function readParagraphs(html: string, pageUrl: string): Promise<str
   // makes Render's wake from sleep fail (503 hibernate-wake-error) before the server listens.
   const { JSDOM } = await import('jsdom');
   const stripped = withoutTag(withoutTag(html, 'script'), 'style');
-  const doc = new JSDOM(stripped, { url: pageUrl }).window.document;
-  let paragraphs: string[] = [];
+  // Each window holds a whole DOM until closed, so they are closed in `finally`.
+  const windows: { window: { close(): void } }[] = [];
   try {
-    const article = new Readability(doc).parse();
-    if (article?.content) {
-      const body = new JSDOM(article.content).window.document;
-      paragraphs = [...body.querySelectorAll('p, li, blockquote, h1, h2, h3, h4')]
-        .map((el) => collapse(el.textContent ?? ''))
+    const page = new JSDOM(stripped, { url: pageUrl });
+    windows.push(page);
+    const article = new Readability(page.window.document).parse();
+    if (!article?.content) return [];
+    const part = new JSDOM(article.content);
+    windows.push(part);
+    let paragraphs = [...part.window.document.querySelectorAll('p, li, blockquote, h1, h2, h3, h4')]
+      .map((el) => collapse(el.textContent ?? ''))
+      .filter((p) => p !== '');
+    if (paragraphs.length === 0) {
+      paragraphs = (article.textContent ?? '')
+        .split(/\n+/)
+        .map(collapse)
         .filter((p) => p !== '');
-      if (paragraphs.length === 0) {
-        paragraphs = (article.textContent ?? '')
-          .split(/\n+/)
-          .map(collapse)
-          .filter((p) => p !== '');
-      }
     }
+    return paragraphs.slice(0, MAX_PARAGRAPHS);
   } catch {
-    // Readability failed on odd markup: the meta fields still make a card.
+    // Readability or jsdom failed on odd markup: the meta fields still make a card.
+    return [];
+  } finally {
+    for (const dom of windows) dom.window.close();
   }
-  return paragraphs.slice(0, MAX_PARAGRAPHS);
 }
