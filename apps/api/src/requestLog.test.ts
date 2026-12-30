@@ -411,7 +411,7 @@ describe('link read logging', () => {
   const linkAt = (host: string) => `https://${host}/private/path?token=${SECRET}`;
 
   /** Reads `urls` in order through one reader inside a request, and returns its `link read` lines. */
-  async function readLines(urls: string[]) {
+  async function readLines(urls: string[], run?: (reader: LinkReader) => Promise<unknown>) {
     const reader = createLinkReader({
       jinaApiKey: 'k',
       lookup: async () => ['93.184.216.34'],
@@ -425,6 +425,7 @@ describe('link read logging', () => {
     const { app, lines } = capture(allowListDb);
     app.get('/read', async () => {
       for (const url of urls) await reader.read(url);
+      await run?.(reader);
       return {};
     });
     await app.inject({ method: 'GET', url: '/read' });
@@ -448,6 +449,17 @@ describe('link read logging', () => {
       via: 'direct',
       ...timings,
     });
+  });
+
+  it('logs a second line when the reader view fetches the page again', async () => {
+    const read = await readLines([], async (reader) => {
+      await reader.preview(linkAt('ok.test'), false);
+      await reader.preview(linkAt('ok.test'), true);
+    });
+    expect(read).toEqual([
+      expect.objectContaining({ ok: true, htmlChars: HTML.length, ...timings }),
+      expect.objectContaining({ ok: true, htmlChars: HTML.length, ...timings }),
+    ]);
   });
 
   it('logs a failed read with ok: false', async () => {

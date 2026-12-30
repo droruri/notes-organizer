@@ -4,13 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { createFakeAi } from '../../ai/provider';
 import { classify } from '../notes/classify';
 import { linkContexts } from '../notes/service';
-import {
-  createLinkReader,
-  isPublicAddress,
-  LinkEnv,
-  parsePage,
-  type LinkReaderOptions,
-} from './preview';
+import { createLinkReader, isPublicAddress, LinkEnv, type LinkReaderOptions } from './preview';
 
 // A local HTTP fixture server stands in for the internet. Hosts ending in `.test` "resolve" to
 // a public address (fake lookup) and are served by the fixture (fetch rewrites the target);
@@ -92,22 +86,6 @@ describe('isPublicAddress', () => {
   );
 });
 
-describe('parsePage', () => {
-  it('ignores scripts and keeps what follows them', async () => {
-    const html = `<SCRIPT>var a = "<script>"; document.title = 'x'</SCRIPT ><title>After</title>
-      <script src="a.js"></script><meta name="description" content="Kept">`;
-    expect(await parsePage(html, 'http://fixture.test/')).toMatchObject({
-      title: 'After',
-      description: 'Kept',
-    });
-  });
-
-  it('stays fast on a page of unclosed scripts', async () => {
-    const html = `<title>Hostile</title>${'<script>'.repeat(250_000)}`;
-    expect(await parsePage(html, 'http://fixture.test/')).toMatchObject({ title: 'Hostile' });
-  });
-});
-
 describe('preview', () => {
   it('parses OG meta and resolves relative images', async () => {
     const p = await reader().preview(at('/article'), false);
@@ -170,16 +148,35 @@ describe('preview', () => {
     const r = reader({ now: () => t });
     const before = hits.length;
     await r.preview(at('/article'), false);
-    await r.preview(at('/article'), true);
+    await r.read(at('/article'));
     expect(hits.length - before).toBe(1);
     t = 61 * 60 * 1000;
     await r.preview(at('/article'), false);
     expect(hits.length - before).toBe(2);
   });
+
+  it('fetches again for the reader view after a card', async () => {
+    const r = reader();
+    const before = hits.length;
+    await r.preview(at('/article'), false);
+    await r.preview(at('/article'), true);
+    await r.preview(at('/article'), true);
+    await r.preview(at('/article'), false);
+    expect(hits.length - before).toBe(2);
+  });
+
+  it('serves a card from the reader view fetch', async () => {
+    const r = reader();
+    const before = hits.length;
+    await r.preview(at('/article'), true);
+    const card = await r.preview(at('/article'), false);
+    expect(card).not.toHaveProperty('paragraphs');
+    expect(hits.length - before).toBe(1);
+  });
 });
 
 describe('readLink', () => {
-  it('returns OG fields plus the readability text, capped at 4000 chars', async () => {
+  it('returns OG fields plus the page text, capped at 4000 chars', async () => {
     const c = await reader().read(at('/article'));
     expect(c).toMatchObject({
       url: at('/article'),

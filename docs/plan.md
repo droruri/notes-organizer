@@ -305,15 +305,24 @@ Rules:
 `links.ts` (shared) finds URLs in a body and maps YouTube (`watch?v=`, `youtu.be/`, `shorts/`,
 `embed/`) and Vimeo URLs to embed URLs. Everything else goes through `GET /links/preview`:
 `domain/links/preview.ts` fetches with `http`/`https` only, resolves DNS and rejects private,
-loopback and link-local addresses on every redirect hop (max 3), 5 s timeout, 2 MB cap; parses
-OG/Twitter meta (fallback `<title>`); with `reader=1` runs Mozilla Readability and returns plain
-text paragraphs (no HTML reaches the browser). Results are cached in memory (LRU, 1 h).
+loopback and link-local addresses on every redirect hop (max 3), 5 s timeout, 2 MB cap. Results are
+cached in memory (LRU, 1 h).
+
+`domain/links/page.ts` turns the HTML into data with two parsers:
+
+- `readPage` (cards, saves, analyze, imports): the `parse5` tokenizer, no DOM. OG/Twitter meta
+  (fallback `<title>`) and up to 4 000 characters of `p, li, blockquote, h1-h4` text, skipping menus,
+  forms, scripts and styles, preferring `main` / `article`. It reads 64 KB at a time, yields in
+  between, and stops after 3 s (or the read budget) with what it has found.
+- `readParagraphs` (reader view, `reader=1`): jsdom, loaded on first use, plus Mozilla Readability;
+  returns plain-text paragraphs (no HTML reaches the browser). A cached card has none, so the first
+  open of the reader view fetches the page again.
 
 **Claude reads links.** `readLink(url) → LinkContext {url, ok, title?, description?, siteName?,
 text?}` lives in `preview.ts` and uses the same safe fetch and cache; `GET /links/preview` uses it
 too, so there is one fetch path.
 
-- Articles: OG/meta fields plus the first 4 000 characters of the Readability text.
+- Articles: OG/meta fields plus the `readPage` text (first 4 000 characters).
 - YouTube: oEmbed (`https://www.youtube.com/oembed?url=…&format=json`) for title and author, plus
   the watch page's `og:description`. No transcript.
 - Vimeo: `https://vimeo.com/api/oembed.json?url=…` (title and description).
