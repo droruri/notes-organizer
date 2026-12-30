@@ -179,7 +179,7 @@
     min-height: 2.75rem;
     padding: 0 1rem;
     border: 1px solid transparent;
-    border-radius: var(--r-md);
+    border-radius: 999px;
     background: var(--surface-2);
     color: var(--fg);
     font-size: 0.9375rem;
@@ -222,11 +222,10 @@
   .btn-sm {
     min-height: 2rem;
     padding: 0 0.75rem;
-    border-radius: var(--r-sm);
     font-size: 0.875rem;
   }
   .btn-icon {
-    width: 2.5rem;
+    width: 2.75rem;
     padding: 0;
   }
   .btn-icon.btn-sm {
@@ -238,7 +237,6 @@
     label:has(> input[role='switch']) {
       min-height: 2.75rem;
     }
-    .btn-icon,
     .btn-icon.btn-sm {
       width: 2.75rem;
     }
@@ -374,13 +372,14 @@
     padding: 2px;
     gap: 2px;
     border: 1px solid var(--line-strong);
-    border-radius: var(--r-md);
+    /* Not 999px: the group can wrap to two rows. .segment radius + 2px padding + 1px border. */
+    border-radius: 25px;
     background: var(--surface);
   }
   .segment {
     min-height: 2.75rem;
     padding: 0 0.75rem;
-    border-radius: 8px;
+    border-radius: 22px;
     background: transparent;
     color: var(--fg);
     font: inherit;
@@ -564,7 +563,8 @@
     min-height: 1.5rem;
     padding: 0 0.5rem;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    /* Half the one-line height: a pill, but a long tag that wraps keeps its text inside. */
+    border-radius: 0.75rem;
     color: var(--fg);
     font-size: 0.8125rem;
   }
@@ -598,9 +598,6 @@
     transition-property: background-color, border-color, color, scale;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
-  }
-  .chip-tag {
-    border-radius: 6px;
   }
   @media (pointer: coarse) {
     .chip {
@@ -771,13 +768,11 @@
   .menu-lang .segmented {
     flex: none;
     border-color: var(--line);
-    border-radius: var(--r-sm);
     background: var(--surface-hover);
   }
   .menu-lang .segment {
     min-width: 4rem;
     padding: 0 0.625rem;
-    border-radius: calc(var(--r-sm) - 3px);
     line-height: 1;
   }
   /* Holds every open toast, so two at once stack instead of overlapping. */

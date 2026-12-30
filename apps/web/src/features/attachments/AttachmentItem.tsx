@@ -42,7 +42,7 @@ export function AttachmentItem({
               ? t('attachments.confirmRemoveNamed', { name: a.name })
               : t('attachments.remove', { name: a.name })
           }
-          className="btn btn-sm shrink-0"
+          className={`btn btn-sm shrink-0 ${confirming ? '' : 'btn-icon'}`}
         >
           {confirming ? t('attachments.confirmRemove') : <Icon name="close" size={14} />}
         </button>
