@@ -134,6 +134,7 @@
       "saving": "שומר…",
       "error": "לא הצלחנו לשמור את ההגדרות. נסו שוב.",
       "statusesTitle": "סטטוסים",
+      "fieldsTitle": "שדות הטופס",
       "quickActionsTitle": "כפתורים במסך הראשי (נייד)",
       "quickAction": {
         "workspaces": "סביבות עבודה",

@@ -118,18 +118,22 @@ export function ImportReview({
         excluded={excludedTags}
         onChange={setExcludedTags}
       />
-      <fieldset className="flex flex-col gap-2.5">
+      <fieldset className="flex min-w-0 flex-col gap-2.5">
         <legend className="mb-2 text-sm font-medium text-muted">{t('import.notes')}</legend>
         {rows.length === 0 && <p className="text-muted">{t('import.none')}</p>}
-        {rows.map((row, i) => (
-          <ImportRow
-            key={i}
-            row={row}
-            selected={selected.has(i)}
-            onToggle={() => setSelected(toggled(selected, i))}
-            onEdit={() => setEditing(i)}
-          />
-        ))}
+        {rows.length > 0 && (
+          <div className="group-list">
+            {rows.map((row, i) => (
+              <ImportRow
+                key={i}
+                row={row}
+                selected={selected.has(i)}
+                onToggle={() => setSelected(toggled(selected, i))}
+                onEdit={() => setEditing(i)}
+              />
+            ))}
+          </div>
+        )}
       </fieldset>
       {failed && <Notice tone="danger">{t('import.confirmError')}</Notice>}
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-line bg-bg/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">

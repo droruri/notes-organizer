@@ -132,6 +132,7 @@
       "saving": "Saving…",
       "error": "Could not save the settings. Try again.",
       "statusesTitle": "Statuses",
+      "fieldsTitle": "Form fields",
       "quickActionsTitle": "Home screen buttons (mobile)",
       "quickAction": {
         "workspaces": "Workspaces",

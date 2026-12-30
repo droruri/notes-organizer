@@ -101,13 +101,15 @@ export function Screens() {
       {moreOpen && (
         <Sheet title={t('app.menu')} onClose={() => setMoreOpen(false)}>
           {(close) => (
-            <AppMenu
-              autoFocus
-              isAdmin={isAdmin}
-              onPick={pick}
-              onSignOut={() => void signOut()}
-              onDone={() => close(true)}
-            />
+            <div className="px-3 pb-2">
+              <AppMenu
+                autoFocus
+                isAdmin={isAdmin}
+                onPick={pick}
+                onSignOut={() => void signOut()}
+                onDone={() => close(true)}
+              />
+            </div>
           )}
         </Sheet>
       )}

@@ -44,5 +44,5 @@ export function ChatAnswer({
       );
     }
   }
-  return <p className="whitespace-pre-wrap">{out}</p>;
+  return <p className="wrap-anywhere whitespace-pre-wrap">{out}</p>;
 }

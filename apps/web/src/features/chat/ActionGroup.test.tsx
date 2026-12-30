@@ -47,6 +47,15 @@ describe('ActionGroup', () => {
     expect(fn).toHaveBeenCalledWith({ actions: R });
   });
 
+  it('labels every proposal as suggested by Claude, before and after it is decided', async () => {
+    const label = /הצעה של Claude|Suggested by Claude/;
+    const { onApplied } = setup(A);
+    expect(screen.getAllByText(label)).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: allBtn }));
+    await waitFor(() => expect(onApplied).toHaveBeenCalled());
+    expect(screen.getAllByText(label)).toHaveLength(3);
+  });
+
   it('approves all cards with one request and one refresh', async () => {
     const { fn, onApplied } = setup(A);
     fireEvent.click(screen.getByRole('button', { name: /\(3\)/ }));

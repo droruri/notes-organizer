@@ -84,7 +84,7 @@ export function ChatPanel({
             }
           >
             {m.role === 'user' ? (
-              <p className="whitespace-pre-wrap">{m.content}</p>
+              <p className="wrap-anywhere whitespace-pre-wrap">{m.content}</p>
             ) : (
               <>
                 <ChatAnswer text={m.content} notes={notes} onOpenNote={openNote} />

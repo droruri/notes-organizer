@@ -1,6 +1,7 @@
 import type { AgentAction, NoteAction } from '@notes/shared';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '../../ui/Icon';
 
 export type CardState = 'idle' | 'busy' | 'done' | 'dismissed';
 
@@ -58,6 +59,10 @@ export function ActionCard({
       role="group"
       aria-label={title}
     >
+      <span className="marker inline-flex items-center gap-1 self-start">
+        <Icon name="spark" size={13} />
+        {t('notes.suggested')}
+      </span>
       <p className="font-medium">{title}</p>
       {lines.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-sm text-muted">

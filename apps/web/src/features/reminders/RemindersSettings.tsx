@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettings, useSendPushTest, useSetPushEnabled, useSettings } from '../../api';
 import { Notice } from '../../ui/Notice';
+import { Section } from '../../ui/Section';
 import { currentSubscription, isPushSupported, subscribe, unsubscribe } from './pushSubscription';
 
 const DEFAULT_HOUR = 8;
@@ -44,10 +45,7 @@ export function RemindersSettings() {
   });
 
   return (
-    <section aria-labelledby="reminders-title" className="m-4">
-      <h3 id="reminders-title" className="px-1 pb-2 text-sm font-bold text-muted">
-        {t('reminders.title')}
-      </h3>
+    <Section sub title={t('reminders.title')}>
       {!supported ? (
         <p className="notice">{t('reminders.unsupported')}</p>
       ) : (
@@ -66,52 +64,50 @@ export function RemindersSettings() {
               />
             </label>
           </li>
-          <>
-            <li className="flex items-center gap-3 px-4 py-3">
-              <label htmlFor="reminder-hour">{t('reminders.hour')}</label>
-              <select
-                id="reminder-hour"
-                className="ms-auto pointer-coarse:min-h-11"
-                value={settings.data?.reminderHour ?? DEFAULT_HOUR}
-                disabled={!settings.data || saveSettings.isPending}
-                onChange={(e) =>
-                  saveSettings.mutate(
-                    { reminderHour: Number(e.target.value) },
-                    { onError: () => setNotice('error') },
-                  )
-                }
-              >
-                {HOURS.map((h) => (
-                  <option key={h} value={h}>
-                    {t('reminders.hourOption', { hour: String(h).padStart(2, '0') })}
-                  </option>
-                ))}
-              </select>
-            </li>
-            <li className="px-4 py-3">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={!on || test.isPending}
-                onClick={() => test.mutate()}
-              >
-                {test.isPending ? t('reminders.sending') : t('reminders.send')}
-              </button>
-            </li>
-          </>
+          <li className="flex items-center gap-3 px-4 py-3">
+            <label htmlFor="reminder-hour">{t('reminders.hour')}</label>
+            <select
+              id="reminder-hour"
+              className="field ms-auto w-auto"
+              value={settings.data?.reminderHour ?? DEFAULT_HOUR}
+              disabled={!settings.data || saveSettings.isPending}
+              onChange={(e) =>
+                saveSettings.mutate(
+                  { reminderHour: Number(e.target.value) },
+                  { onError: () => setNotice('error') },
+                )
+              }
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {t('reminders.hourOption', { hour: String(h).padStart(2, '0') })}
+                </option>
+              ))}
+            </select>
+          </li>
+          <li className="px-4 py-3">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={!on || test.isPending}
+              onClick={() => test.mutate()}
+            >
+              {test.isPending ? t('reminders.sending') : t('reminders.send')}
+            </button>
+          </li>
         </ul>
       )}
       {notice === 'sent' && (
         // Tone-less `notice` class (no notice-info), so it stays raw rather than <Notice>.
-        <p role="status" className="notice mt-2">
+        <p role="status" className="notice">
           {t('reminders.sent')}
         </p>
       )}
       {notice && notice !== 'sent' && (
-        <Notice tone="danger" className="mt-2">
+        <Notice tone="danger">
           {t(`reminders.${notice === 'unconfigured' ? 'notConfigured' : notice}`)}
         </Notice>
       )}
-    </section>
+    </Section>
   );
 }
