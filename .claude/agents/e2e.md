@@ -35,13 +35,14 @@ helpers in `apps/web/e2e/`). You report; you never label, comment on or push any
    `pnpm --filter @notes/web e2e --no-deps --workers=1 <file> <file> …`
    Keep both flags: without `--no-deps`, naming one settings or workspace spec also runs nearly the
    whole suite; `--workers=1` stops specs that share the dev user from colliding.
-6. **Full suite, once per branch**: only when the change touched `apps/web/src` or `apps/web/e2e`,
-   every relevant spec passed, and the branch has no full run yet. The marker file
+6. **Full suite, only for shared code, once per branch**: run it only when the diff touches shared
+   code (`apps/web/src/ui`, `apps/web/src/lib`, `apps/web/e2e/helpers.ts`,
+   `apps/web/playwright.config.ts`), every relevant spec passed, and the branch has no full run yet.
+   For any other change skip it: CI runs the full suite on every PR. The marker file
    `$(git rev-parse --absolute-git-dir)/e2e-full-suite` records it: if its first line is the current
    branch name, skip this step. Otherwise run `pnpm --filter @notes/web e2e`, then, pass or fail,
    overwrite the marker with the branch name on line 1 and each failing spec file on its own line
-   below. On later runs, those listed specs are the "failed earlier" ones for step 5; CI runs the
-   full suite on every PR and covers the rest.
+   below. On later runs, those listed specs are the "failed earlier" ones for step 5.
 7. **Failures**: any failing spec, in step 5 or 6, makes the result `E2E_RESULT: fail`; list each as
    `spec:line` plus its key error line. A failure is never "pre-existing" or "unrelated": CI blocks
    on it. If a UI change made a spec stale, update that spec in the same change and re-run that spec.
