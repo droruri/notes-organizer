@@ -21,7 +21,9 @@ async function makeCategory(page: Page) {
   await page.getByLabel('שם חדש').fill(name);
   await page.getByRole('button', { name: 'הוספה', exact: true }).click();
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^סינון/ })).toBeVisible();
+  // On desktop the filter button shows beside the review page too, and the save's navigation
+  // closes the panel, so wait for the save to land.
+  await expect(page).toHaveURL(/\/$/);
   return name;
 }
 

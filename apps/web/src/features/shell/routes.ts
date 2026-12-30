@@ -44,6 +44,7 @@ export const isPushedPath = (pathname: string) =>
 export type NavId =
   | 'notes'
   | 'today'
+  | 'compose'
   | 'chat'
   | 'workspaces'
   | 'more'
@@ -53,7 +54,8 @@ export type NavId =
   | 'users';
 
 /**
- * The one navigation list. `tab` items fill the mobile tab bar (and the sidebar's top part);
+ * The one navigation list. `tab` items fill the mobile tab bar, in order (`compose` is its center
+ * "+"); `sidebar` items are only in the sidebar, which has its own links and new-note button;
  * `more` items are the menu behind the More tab (and the sidebar's bottom part).
  */
 export const NAV_ITEMS: readonly {
@@ -61,14 +63,15 @@ export const NAV_ITEMS: readonly {
   icon: IconName;
   /** i18n key of the label. */
   label: string;
-  group: 'tab' | 'more';
+  group: 'tab' | 'sidebar' | 'more';
   adminOnly?: boolean;
 }[] = [
   { id: 'notes', icon: 'note', label: 'notes.title', group: 'tab' },
   { id: 'today', icon: 'calendar', label: 'today.title', group: 'tab' },
-  { id: 'chat', icon: 'spark', label: 'chat.open', group: 'tab' },
+  { id: 'compose', icon: 'plus', label: 'notes.add', group: 'tab' },
   { id: 'workspaces', icon: 'layers', label: 'workspaces.menu', group: 'tab' },
   { id: 'more', icon: 'menu', label: 'app.menu', group: 'tab' },
+  { id: 'chat', icon: 'spark', label: 'chat.open', group: 'sidebar' },
   { id: 'import', icon: 'upload', label: 'import.open', group: 'more' },
   { id: 'taxonomy', icon: 'filter', label: 'taxonomy.menu', group: 'more' },
   { id: 'settings', icon: 'sliders', label: 'notes.formSettings.title', group: 'more' },

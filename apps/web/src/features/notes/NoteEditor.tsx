@@ -19,16 +19,12 @@ import { ChecklistEdit } from './ChecklistItems';
 import { checklistProgress, linesToItems } from './checklist';
 import { LinkPreviews } from './LinkPreview';
 import { UnreadLinkChips } from './UnreadLinkChips';
-import { StatusSelect } from './StatusSelect';
 import { updatedDate } from './formatDate';
 import { draftReducer, hasSuggestedContent, initDraft, toEdit } from './noteDraft';
-import { TaxonomyPicker } from './TaxonomyPicker';
 import { ChecklistConvertButton } from './ChecklistConvertButton';
 import { EditorActions } from './EditorActions';
-import { WorkspaceSelect } from './WorkspaceSelect';
 import { EditorFooter } from './EditorFooter';
-import { NoteMetaFields } from './NoteMetaFields';
-import { RemindField } from './RemindField';
+import { NoteFields } from './NoteFields';
 
 const field = 'field';
 
@@ -72,8 +68,7 @@ export function NoteEditor({
   const { t, i18n } = useTranslation();
   const updated = updatedDate(note.createdAt, note.updatedAt, i18n.language);
   const [d, dispatch] = useReducer(draftReducer, { note, suggestion }, initDraft);
-  const { title, body, items, undoBody, workspaceId, picked, unreadLinks } = d;
-  const { snoozedUntil, remind, status, tracksStatus } = d;
+  const { title, body, items, undoBody, unreadLinks, snoozedUntil } = d;
   // Claude's items win over the body's own lines; the body changes only on tap.
   const bodyItems = d.aiChecklist.length >= 2 ? d.aiChecklist : linesToItems(body);
   const canChecklist =
@@ -82,6 +77,7 @@ export function NoteEditor({
   const noteForm = settings.data?.noteForm ?? DEFAULT_NOTE_FORM;
   const hidden = new Set<HideableField>(noteForm.hiddenFields);
   const hasSuggestion = hasSuggestedContent(suggestion);
+  const isDraft = note.status === 'draft';
 
   const submit = () => onSubmit(toEdit(d, note, { multiWorkspace: workspaces.length > 1 }));
 
@@ -94,98 +90,84 @@ export function NoteEditor({
       }}
     >
       <NavBar
-        title={note.status === 'draft' ? t('notes.reviewTitle') : t('notes.editTitle')}
+        title={isDraft ? t('notes.reviewTitle') : t('notes.editTitle')}
         onBack={onCancel}
         action={<EditorActions busy={busy} canSubmit={body.trim() !== ''} onCancel={onCancel} />}
       />
-      {note.status === 'draft' && hasSuggestion && (
-        <span className="marker inline-flex items-center gap-1 self-start">
-          <Icon name="spark" size={13} />
-          {t('notes.suggested')}
-        </span>
-      )}
-      {!hidden.has('title') && (
-        <label className="label">
-          {t('notes.noteTitle')}
-          <input
-            value={title}
-            onChange={(e) => dispatch({ type: 'title', value: e.target.value })}
-            maxLength={MAX_TITLE_LENGTH}
-            dir="auto"
-            className={`${field} text-fg`}
-          />
-        </label>
-      )}
-      {(canChecklist || undoBody !== null) && (
-        <ChecklistConvertButton
-          undo={undoBody !== null}
-          count={bodyItems.length}
-          onClick={() => dispatch({ type: 'toggleChecklistConversion', items: bodyItems })}
-        />
-      )}
-      <label className="label">
-        {t('notes.body')}
-        <textarea
-          value={body}
-          onChange={(e) => dispatch({ type: 'body', value: e.target.value })}
-          rows={5}
-          dir="auto"
-          className={`${field} text-[1.0625rem] text-fg`}
-        />
-      </label>
-      <ChecklistEdit items={items} onChange={(value) => dispatch({ type: 'items', value })} />
-      {unreadLinks.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <UnreadLinkChips links={unreadLinks} />
+      {/* A draft review sets Claude's suggestions beside the text where there is room. */}
+      <div className="@container">
+        <div
+          className={`grid gap-5 ${isDraft ? '@lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg:items-start' : ''}`}
+        >
+          <div className="flex min-w-0 flex-col gap-5">
+            {!hidden.has('title') && (
+              <label className="label">
+                {t('notes.noteTitle')}
+                <input
+                  value={title}
+                  onChange={(e) => dispatch({ type: 'title', value: e.target.value })}
+                  maxLength={MAX_TITLE_LENGTH}
+                  dir="auto"
+                  className={`${field} text-fg`}
+                />
+              </label>
+            )}
+            {(canChecklist || undoBody !== null) && (
+              <ChecklistConvertButton
+                undo={undoBody !== null}
+                count={bodyItems.length}
+                onClick={() => dispatch({ type: 'toggleChecklistConversion', items: bodyItems })}
+              />
+            )}
+            <label className="label">
+              {t('notes.body')}
+              <textarea
+                value={body}
+                onChange={(e) => dispatch({ type: 'body', value: e.target.value })}
+                rows={5}
+                dir="auto"
+                className={`${field} text-[1.0625rem] text-fg`}
+              />
+            </label>
+            <ChecklistEdit items={items} onChange={(value) => dispatch({ type: 'items', value })} />
+            {unreadLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <UnreadLinkChips links={unreadLinks} />
+              </div>
+            )}
+            <LinkPreviews body={body} />
+            {note.hasAudio && <AudioPlayer noteId={note.id} />}
+            {attachable && (
+              <Attachments
+                noteId={note.id}
+                attachments={note.attachments}
+                editable
+                initialFiles={initialFiles}
+              />
+            )}
+          </div>
+          <div
+            data-slot={isDraft ? 'suggestions' : undefined}
+            className="flex min-w-0 flex-col gap-5"
+          >
+            {isDraft && hasSuggestion && (
+              <span className="marker inline-flex items-center gap-1 self-start">
+                <Icon name="spark" size={13} />
+                {t('notes.suggested')}
+              </span>
+            )}
+            <NoteFields
+              draft={d}
+              isDraft={isDraft}
+              taxonomy={taxonomy}
+              workspaces={workspaces}
+              noteForm={noteForm}
+              hidden={hidden}
+              dispatch={dispatch}
+            />
+          </div>
         </div>
-      )}
-      <LinkPreviews body={body} />
-      {note.hasAudio && <AudioPlayer noteId={note.id} />}
-      {attachable && (
-        <Attachments
-          noteId={note.id}
-          attachments={note.attachments}
-          editable
-          initialFiles={initialFiles}
-        />
-      )}
-      {workspaces.length > 1 && (
-        <WorkspaceSelect
-          value={workspaceId}
-          workspaces={workspaces}
-          onChange={(value) => dispatch({ type: 'workspace', value })}
-        />
-      )}
-      {note.status !== 'draft' && (
-        <RemindField value={remind} onChange={(value) => dispatch({ type: 'remind', value })} />
-      )}
-      {!hidden.has('categories') && (
-        <TaxonomyPicker
-          taxonomy={taxonomy}
-          value={picked}
-          onChange={(next) => dispatch({ type: 'pick', next, taxonomy })}
-        />
-      )}
-      <NoteMetaFields draft={d} noteForm={noteForm} hidden={hidden} dispatch={dispatch} />
-      <label className="flex items-center gap-3">
-        <span>{t('notes.tracksStatus')}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={tracksStatus}
-          onChange={(e) => dispatch({ type: 'tracksStatus', value: e.target.checked })}
-          className="ms-auto h-5 w-9 accent-[var(--accent)]"
-        />
-      </label>
-      {note.status !== 'draft' && tracksStatus && (
-        <StatusSelect
-          status={status}
-          hiddenValues={noteForm.status.hiddenValues}
-          onChange={(next) => {
-            if (next) dispatch({ type: 'status', value: next });
-          }}
-        />
-      )}
+      </div>
       <EditorFooter
         note={note}
         today={today}
@@ -194,9 +176,7 @@ export function NoteEditor({
         canReanalyze={canReanalyze}
         onDelete={onDelete}
         onSnooze={(value) => dispatch({ type: 'snoozedUntil', value })}
-        onSuggestion={(next) =>
-          dispatch({ type: 'applySuggestion', suggestion: next, isDraft: note.status === 'draft' })
-        }
+        onSuggestion={(next) => dispatch({ type: 'applySuggestion', suggestion: next, isDraft })}
       />
       {updated && (
         <p className="text-xs text-muted tabular-nums">

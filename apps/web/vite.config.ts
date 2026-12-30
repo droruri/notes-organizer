@@ -14,28 +14,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // main.tsx registers the worker itself (virtual:pwa-register), so it can reload on update.
       injectRegister: false,
-      // Keep the Google Font (IBM Plex Sans Hebrew) available offline. The lazy screen chunks
-      // are precached by the default globPatterns.
+      // The lazy screen chunks are precached by the default globPatterns.
       workbox: {
         // Push + notificationclick handlers live in public/push-sw.js, the share-target POST in
         // public/share-sw.js.
         importScripts: ['push-sw.js', 'share-sw.js'],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-stylesheets' },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.gstatic.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              cacheableResponse: { statuses: [0, 200] },
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-        ],
       },
       manifest: {
         name: 'הפתקים שלי',
@@ -44,8 +27,8 @@ export default defineConfig({
         dir: 'rtl',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f3f5f2',
-        theme_color: '#f3f5f2',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

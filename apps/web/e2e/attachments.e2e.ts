@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 const PDF = Buffer.from(
   '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
@@ -22,7 +22,7 @@ test('attach a PDF in the draft → it is listed on the expanded card → tappin
   await expect(draftRow).toContainText('KB');
 
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: body });
+  const card = noteCards(page, body);
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'הרחבה' }).click();
 
@@ -54,7 +54,7 @@ test('attach a PNG → its thumbnail shows on the expanded card', async ({ page 
   await expect(page.getByRole('img', { name })).toBeVisible();
 
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: body });
+  const card = noteCards(page, body);
   await card.getByRole('button', { name: 'הרחבה' }).click();
   await expect(card.getByRole('img', { name })).toBeVisible();
 });

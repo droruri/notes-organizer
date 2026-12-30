@@ -172,4 +172,21 @@ describe('NoteFormSettings (app settings sheet)', () => {
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save.mock.calls[0]?.[0].quickActions).toEqual([]);
   });
+
+  it('groups the settings under labelled sections', async () => {
+    vi.spyOn(api, 'settings').mockResolvedValue({
+      noteSort: 'urgency',
+      noteForm: DEFAULT_NOTE_FORM,
+      quickActions: ['record'],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NoteFormSettings onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const dialog = await screen.findByRole('dialog');
+    for (const name of ['Form fields', 'Statuses', 'Home screen buttons (mobile)', 'Reminders']) {
+      expect(within(dialog).getByRole('region', { name })).toBeTruthy();
+    }
+  });
 });

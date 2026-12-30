@@ -54,7 +54,6 @@ function renderCard(onOpen = vi.fn(), card: Note = note, fresh?: boolean) {
         <NoteCard
           note={card}
           categories={taxonomy.categories}
-          taxonomy={taxonomy}
           today="2026-10-25"
           onOpen={onOpen}
           onStatus={vi.fn()}
@@ -86,7 +85,7 @@ describe('NoteCard collapse', () => {
   it('starts collapsed and toggles with the chevron', () => {
     renderCard();
     screen.getByText('Groceries');
-    screen.getByText('To do');
+    screen.getByRole('button', { name: 'To do — move to In progress' });
     expect(screen.queryByText(/milk and eggs/)).toBeNull();
     const toggle = screen.getByRole('button', { name: 'Expand' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -98,28 +97,28 @@ describe('NoteCard collapse', () => {
     expect(screen.queryByText(/milk and eggs/)).toBeNull();
   });
 
-  it('shows the category pill with its color while collapsed; tags only when expanded', () => {
+  it('shows the category and tags while collapsed, without repeating them when expanded', () => {
     const TAG = '44444444-4444-4444-8444-444444444444';
     const client = new QueryClient();
+    const tagged = {
+      categories: [
+        {
+          id: CAT,
+          name: 'Home',
+          deleted: false,
+          importance: null,
+          color: 'blue' as const,
+          pinned: false,
+          tags: [{ id: TAG, categoryId: CAT, name: 'urgent-fix', deleted: false }],
+        },
+      ],
+    };
     render(
       <QueryClientProvider client={client}>
         <ul>
           <NoteCard
             note={{ ...note, tagIds: [TAG] }}
-            categories={taxonomy.categories}
-            taxonomy={{
-              categories: [
-                {
-                  id: CAT,
-                  name: 'Home',
-                  deleted: false,
-                  importance: null,
-                  color: 'blue' as const,
-                  pinned: false,
-                  tags: [{ id: TAG, categoryId: CAT, name: 'urgent-fix', deleted: false }],
-                },
-              ],
-            }}
+            categories={tagged.categories}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -129,9 +128,9 @@ describe('NoteCard collapse', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText('Home').getAttribute('data-color')).toBe('blue');
-    expect(screen.queryByText('urgent-fix')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
     screen.getByText('urgent-fix');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+    expect(screen.getAllByText('urgent-fix')).toHaveLength(1);
   });
 
   it('opens the editor from the title without expanding', () => {
@@ -149,7 +148,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={note}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={onStatus}
@@ -174,7 +172,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={note}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -197,7 +194,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={{ ...note, status: 'in_progress' }}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={onStatus}
@@ -230,25 +226,25 @@ describe('NoteCard chips', () => {
   it('renders categories and tags with no literal # in the tag text', () => {
     const TAG = '44444444-4444-4444-8444-444444444444';
     const client = new QueryClient();
+    const tagged = {
+      categories: [
+        {
+          id: CAT,
+          name: 'Home',
+          deleted: false,
+          importance: null,
+          color: 'slate' as const,
+          pinned: false,
+          tags: [{ id: TAG, categoryId: CAT, name: 'urgent-fix', deleted: false }],
+        },
+      ],
+    };
     render(
       <QueryClientProvider client={client}>
         <ul>
           <NoteCard
             note={{ ...note, tagIds: [TAG] }}
-            categories={taxonomy.categories}
-            taxonomy={{
-              categories: [
-                {
-                  id: CAT,
-                  name: 'Home',
-                  deleted: false,
-                  importance: null,
-                  color: 'slate' as const,
-                  pinned: false,
-                  tags: [{ id: TAG, categoryId: CAT, name: 'urgent-fix', deleted: false }],
-                },
-              ],
-            }}
+            categories={tagged.categories}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -268,7 +264,7 @@ describe('NoteCard chips', () => {
 describe('NoteCard without status', () => {
   it('shows no status pill and uses the neutral slip', () => {
     renderCard(vi.fn(), { ...note, status: null });
-    expect(document.querySelector('.pill.pill-dot')).toBeNull();
+    expect(screen.queryByRole('button', { name: /move to/ })).toBeNull();
     expect(document.querySelector('li.status-none')).not.toBeNull();
   });
 });
@@ -306,7 +302,6 @@ describe('NoteCard checklist', () => {
           <NoteCard
             note={{ ...list, body }}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -377,5 +372,23 @@ describe('NoteCard fresh', () => {
     cleanup();
     renderCard();
     expect(document.querySelector('li.note-fresh')).toBeNull();
+  });
+});
+
+describe('NoteCard on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('has no expand arrow and opens the note from the title', () => {
+    const onOpen = renderCard();
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull();
+    fireEvent.click(screen.getByText('Groceries'));
+    expect(onOpen).toHaveBeenCalledWith(note);
+    screen.getByRole('button', { name: 'Mark done' });
+    screen.getByText('Home');
   });
 });

@@ -16,6 +16,7 @@ import type { LinkReader } from '../domain/links/preview';
 import { filterFromText } from '../domain/notes/filterFromText';
 import { isTodayPlausible } from '../domain/notes/note';
 import { getTaxonomy } from '../domain/taxonomy/service';
+import { addLogFields } from '../requestLog';
 import { llmRateLimit } from './rateLimit';
 import { readUpload } from './upload';
 import * as service from '../domain/notes/service';
@@ -72,6 +73,8 @@ export function notesRoutes(app: FastifyInstance, db: Db, ai: Ai, links: LinkRea
   });
 
   app.post('/notes', { config: llmRateLimit }, async (req, reply) => {
+    // Every later line of the request carries it, shared AI and link code included.
+    addLogFields(req, { tag: 'add-note' });
     if (req.isMultipart()) return voiceNote(req, reply);
     const body = NoteCreate.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid_body' });
@@ -131,6 +134,7 @@ export function notesRoutes(app: FastifyInstance, db: Db, ai: Ai, links: LinkRea
   });
 
   app.post('/notes/:id/analyze', { config: llmRateLimit }, async (req, reply) => {
+    addLogFields(req, { tag: 'analyze-note' });
     const params = Params.safeParse(req.params);
     if (!params.success) return reply.code(404).send({ error: 'not_found' });
     const body = NoteAnalyze.safeParse(req.body);

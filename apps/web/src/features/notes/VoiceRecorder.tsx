@@ -26,14 +26,14 @@ export function VoiceRecorder({
   });
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       {phase === 'idle' && (
-        <div className="flex w-full flex-col items-center gap-2">
+        <div className="flex w-full flex-col items-center gap-2 lg:flex-row lg:justify-center lg:gap-3">
           <button
             type="button"
             onClick={start}
             aria-label={t('voice.record')}
-            className="flex size-16 items-center justify-center rounded-full bg-accent-soft text-accent transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.96]"
+            className="flex size-16 items-center justify-center lg:size-12 rounded-full bg-accent-soft text-accent-ink transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.96]"
           >
             <Icon name="mic" size={28} />
           </button>

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { unique } from './helpers';
+import { expect, test, type Locator } from '@playwright/test';
+import { unique, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -38,7 +38,7 @@ test('a note added offline from a cold start is queued, then sent on reconnect',
   await expect(page.getByRole('dialog')).toBeHidden();
   // The sent note opens in its review; saving it lands on the list.
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 });
 
 test('saved notes show offline after a reload, with the waiting section', async ({ page }) => {
@@ -164,4 +164,34 @@ test('waiting notes can be deleted, undone and deleted all', async ({ page }) =>
   await page.reload();
   await expect(page.getByRole('heading', { name: 'כללי', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('on desktop the offline banner sits above the panes and the filter panel', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'כניסת פיתוח' }).click();
+  const list = page.locator('[data-panes] > [data-slot="list"]');
+  await expect(list).toBeVisible();
+  const top = async (l: Locator) => (await l.boundingBox())?.y;
+  await expect.poll(() => top(list)).toBe(0);
+
+  await page.route(
+    (url) => url.origin !== new URL(page.url()).origin,
+    (route) => route.abort('internetdisconnected'),
+  );
+  await page.reload();
+  const banner = page.locator('[data-docked-banner]');
+  await expect(banner).toBeVisible();
+  const box = await banner.boundingBox();
+  const bottom = (box?.y ?? 0) + (box?.height ?? 0);
+  expect(box?.y).toBe(0);
+  expect(bottom).toBeGreaterThan(0);
+  await expect.poll(() => top(list)).toBe(bottom);
+
+  await page.getByRole('button', { name: /^סינון/ }).click();
+  const panel = page.getByRole('dialog', { name: /סינון/ });
+  await expect(panel).toBeVisible();
+  await expect.poll(() => top(panel)).toBe(bottom);
 });

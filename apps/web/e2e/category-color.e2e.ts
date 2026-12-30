@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique, openMenu } from './helpers';
+import { composeNote, signIn, unique, openMenu, noteCards } from './helpers';
 
 test('changing a category color saves and shows on the collapsed note card', async ({ page }) => {
   await signIn(page);
@@ -11,7 +11,7 @@ test('changing a category color saves and shows on the collapsed note card', asy
   await page.getByLabel('שם חדש').fill(category);
   await page.getByRole('button', { name: 'הוספה', exact: true }).click();
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: body });
+  const card = noteCards(page, body);
   await expect(card).toBeVisible();
 
   await openMenu(page);
@@ -20,9 +20,11 @@ test('changing a category color saves and shows on the collapsed note card', asy
   await page.getByRole('button', { name: 'הוספת קטגוריה' }).click();
   await page.getByRole('button', { name: `מחיקת ${gone}` }).click();
 
+  await expect(page.getByRole('button', { name: `שחזור ${gone}` })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: `צבע של ${gone}` })).toHaveCount(0);
+  await page.getByRole('button', { name: category, exact: true }).click();
   const group = page.getByRole('radiogroup', { name: `צבע של ${category}` });
   await expect(group.getByRole('radio')).toHaveCount(8);
-  await expect(page.getByRole('radiogroup', { name: `צבע של ${gone}` })).toHaveCount(0);
   const box = await group.getByRole('radio').first().boundingBox();
   expect(box?.width).toBe(36);
   expect(box?.height).toBe(36);

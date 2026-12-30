@@ -334,17 +334,33 @@ and Re-analyze are the safety net.
 
 ## Web behaviour
 
+- **Navigation:** signed in, there is no header. Below `lg` a tab bar holds notes, today, a center
+  "+", workspaces and menu; it is hidden on pushed screens. From `lg` a sidebar holds "new note",
+  recently opened notes, workspaces, then "More": notes, today, chat, import, categories & tags,
+  settings, users (admin), language, sign out. The phone menu sheet holds that last group from
+  import on.
 - **Checklists:** a body line matching `^\s*[-*] \[( |x|X)\] (.*)$` is an item. The expanded
   `NoteCard` renders items as checkboxes (44px target); a tap saves `PATCH /notes/:id { body }`
   optimistically with rollback on error, and boxes are disabled while that save is pending. The
+  note page renders the same checkboxes (phone cards do not expand). The
   collapsed card shows a `done/total` pill (muted when all done). The editor's "Make checklist"
   turns body lines into `- [ ]` items; "Undo checklist" restores the previous body for that session.
   Rules live in `features/notes/checklist.ts`; the item grammar and `noteHeading` prefix strip use
   `CHECKLIST_LINE` from `@notes/shared`.
-- **Main screen:** header (language toggle, menu: notes, import, categories & tags, users (admin), sign out), search box, filter sheet
-  (categories, tags, status, importance, urgency, created and due date ranges, "Links not read";
-  deleted taxonomy shown disabled), sort menu (saved with `PUT /settings`), a Comfortable / Compact density choice next to it (saved on the device in `localStorage` key `listDensity`, so it works offline; a missing or invalid value is Comfortable), list of `NoteCard`s (or `NoteRow`s when Compact) (with no search text and no status filter, done notes sit behind one closed "Done (N)" row at the end; a list of only done notes is flat), floating
-  add-note button (text / record), chat button. Drafts sit at the top with a "draft" badge.
+- **Main screen:** title and note count, a chat button (on desktop also a record button; on the
+  phone the floating record / import / workspaces quick actions, per settings), search with a
+  "Filters" button (plus an "all workspaces" chip when there is more than one) and the active-filter
+  chips, the category strip (3 and "+N" below `lg`, up to 8 and "all" from `lg`), the List / Board
+  switch with Export, and on the phone a "continue where you left off" row above an untouched list.
+  Cards are in two columns below `lg`, one from `lg`. Filters are a bottom sheet below `lg` and a
+  panel beside the list from `lg`, where results update as you tap: sort (saved with
+  `PUT /settings`), a Comfortable / Compact density choice (saved on the device in `localStorage`
+  key `listDensity`, so it works offline; a missing or invalid value is Comfortable), categories,
+  tags, status, importance, urgency, "Links not read", snoozed, created and due date ranges, clear
+  and save as default; deleted taxonomy is shown disabled. The list is `NoteCard`s (or `NoteRow`s
+  when Compact); with no search text and no status filter, done notes sit behind one closed
+  "Done (N)" row at the end (a list of only done notes is flat). Drafts sit at the top with a
+  "draft" badge.
 - **Export:** a button next to the List / Board switch (not in Today) opens a sheet with the note
   count and size, **Copy text** and **Download file** (`notes-YYYY-MM-DD.md`). It holds exactly the
   notes shown (filter, search, sort, workspace; on the board, column by column without drafts and
@@ -355,34 +371,48 @@ and Re-analyze are the safety net.
   read the notes.
 - **Board view:** `/?view=board` (any other `view` value is the list; `today` is Today) shows the
   list's filtered, sorted notes by status. A List / Board `Segmented` under the search block
-  switches with `replace`; it is hidden in Today. `BoardList` drops drafts and status-less notes
+  sits below the category strip and switches with `replace`; it is hidden in Today. `BoardList` drops drafts and status-less notes
   and splits To do / In progress / Done (In progress is omitted when hidden in settings and
   unused). By container width: narrow is one column with a sticky status switch whose labels carry
-  counts; `@3xl` is the columns side by side. Rows are compact `NoteRow`s; the row's status mark
-  moves a task. `Panes` `wide` makes the list span the area while no note is open.
+  counts; `@3xl` is the columns side by side. Columns hold cards or rows, following the density choice; the card's
+  status button or the row's status mark moves a task. `Panes` `wide` makes the list span the area while no note is open.
 - **Today view:** `/?view=today` (Today tab on mobile, sidebar link on desktop) is a mode of the
   main screen: sections Overdue, Due today, In progress, Next 7 days (grouped by date), and a closed row "To do, no date (N)" at the end that lists every non-snoozed `todo` note without a due date, derived on
   the client from the notes already synced. A note shows in the first section it matches; drafts and
   done notes never show (an `in_progress` note with no date stays in In progress). It ignores search, filters, the category strip and the sort control; the
   saved sort orders the Due today, In progress, Upcoming and To do, no date sections, while Overdue is always
   oldest due first. It follows the workspace scope. The Today tab and sidebar row show a red count pill (`99+` above 99, none at zero) of overdue + due today notes in the current workspace; it ignores the list's "all workspaces" switch. Opening a card keeps `?view=today` in the URL, so Back returns to it.
-- **NoteCard:** body excerpt, created date, due date (red when overdue), importance, urgency,
-  status, category and tag chips (deleted ones greyed), link previews, audio player, a
-  "link not read" chip per entry in `unreadLinks`.
+- **NoteCard:** a flat block: title (or first line), an expand arrow (desktop only; on the phone
+  a tap opens the note), meta pills (draft, checklist progress, snooze, reminder, workspace, due
+  date, red when overdue), status / done / snooze icon buttons, up to 2 tags then "+N", and tinted
+  category labels (a full-width footer on the phone); deleted taxonomy is greyed. Expanded: body,
+  link previews, audio, attachments, urgency, importance, a "link not read" chip per entry in
+  `unreadLinks`, created and updated dates, all tags.
 - **NoteRow:** the Compact form of a note, used by every list (flat list, Today, the open Done row)
   in one divided card: a 44px status mark (ring, ring with a dot, check; same label as the card's
   status button), a one-line title that opens the note, checklist `done/total`, due date (with a
-  screen-reader "Overdue") and the first category (a dot when narrow, a pill from `@lg`). Snooze is
-  not on the row; the note view has a Snooze button that opens the same sheet.
+  screen-reader "Overdue") and the first category (a tinted label with its name). A draft row shows a
+  "draft" pill. Snooze is not on the row; the note page has a Snooze button that opens the same
+  sheet.
+- **Note page:** a heavy title. Desktop: rows for due date, status, categories, tags and
+  workspace, with Edit in the nav bar. Phone: status pill, due date and workspace rows, labels after
+  the body, and a fixed bottom bar with the updated date, snooze and edit.
 - **NoteEditor** — one component with four callers: new draft review, edit, outbox item, import
   row. Body, `TaxonomyPicker` (existing chips, alphabetical (Hebrew-aware), Claude's new names with a "new" badge, inline
   create; below `sm` only suggested + selected categories show inline, the rest via a "more categories" bottom-sheet dialog), due date, importance, urgency, status select (any tracked status), link previews,
-  audio player, Re-analyze, Submit/Save.
+  audio player, Re-analyze, Submit/Save. In draft review a wide pane puts the suggestions beside
+  the text. A new note is text first, with the recorder fixed at the bottom (phone) or as the pane
+  footer (desktop).
 - **Delete** → Undo toast (5 s) → `POST /notes/:id/restore`.
-- **Chat:** recolor cards show a `.cat-pill` preview in the new color. Side panel on desktop, full-screen sheet on phone; streaming answers; action cards with
+- **Chat:** recolor cards show a `.cat-pill` preview in the new color. In the detail pane from `lg`, full screen below it; streaming answers; action cards with
   Approve / Dismiss; the cards of one answer form an action group, with "Approve all (N)" sending
   one `POST /taxonomy/actions` for the taxonomy cards; note change cards (`kind: 'note'`) are applied
   through `PATCH /notes/:id`, one call per card, each succeeding or failing on its own.
+- **Categories & tags:** on the phone an accordion with one category open; on desktop the list
+  and the editor side by side.
+- **Settings:** a grouped bottom sheet below 640px; a wide dialog from there, two columns from
+  `lg`.
+- **Sign-in:** a plain page with a line drawing and the azure Google button, centered.
 - **Import:** paste into a textarea or pick a `.txt` file → analyze → review (new categories, new
   tags, notes — checkboxes; each note row opens the NoteEditor) → confirm. When some links were
   not read, a banner on the review screen says so ("Claude read 30 of 47 links. 17 notes have

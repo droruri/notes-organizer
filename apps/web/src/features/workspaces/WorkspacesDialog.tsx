@@ -53,47 +53,45 @@ export function WorkspacesDialog({
     >
       {(close) => (
         <>
-          <div
-            role="radiogroup"
-            aria-label={t('workspaces.title')}
-            className="flex flex-col gap-1 p-2"
-          >
-            {workspaces.map((w) => {
-              const mode = active?.id === w.id ? active.mode : null;
-              const failed = edit.isError ? edit : remove.isError ? remove : null;
-              return (
-                <WorkspaceRow
-                  key={w.id}
-                  workspace={w}
-                  current={w.id === currentId}
-                  mode={mode}
-                  defaultName={defaultName}
-                  renameValue={renameValue}
-                  renamePending={edit.isPending}
-                  deletePending={remove.isPending}
-                  error={failed && { value: edit.error ?? remove.error }}
-                  onRenameValue={setRenameValue}
-                  onPick={() => {
-                    onPick(w.id);
-                    close();
-                  }}
-                  onToggleMenu={() => {
-                    edit.reset();
-                    remove.reset();
-                    setActive(mode === 'menu' ? null : { id: w.id, mode: 'menu' });
-                  }}
-                  onStartRename={() => {
-                    setRenameValue(w.name);
-                    setActive({ id: w.id, mode: 'rename' });
-                  }}
-                  onSaveRename={() => saveRename(w)}
-                  onCancel={() => setActive(null)}
-                  onMakeDefault={() => edit.mutate({ id: w.id, patch: { isDefault: true } })}
-                  onAskDelete={() => setActive({ id: w.id, mode: 'confirm' })}
-                  onConfirmDelete={() => remove.mutate(w.id)}
-                />
-              );
-            })}
+          <div className="flex flex-col gap-2 p-4">
+            <div role="radiogroup" aria-label={t('workspaces.title')} className="group-list">
+              {workspaces.map((w) => {
+                const mode = active?.id === w.id ? active.mode : null;
+                const failed = edit.isError ? edit : remove.isError ? remove : null;
+                return (
+                  <WorkspaceRow
+                    key={w.id}
+                    workspace={w}
+                    current={w.id === currentId}
+                    mode={mode}
+                    defaultName={defaultName}
+                    renameValue={renameValue}
+                    renamePending={edit.isPending}
+                    deletePending={remove.isPending}
+                    error={failed && { value: edit.error ?? remove.error }}
+                    onRenameValue={setRenameValue}
+                    onPick={() => {
+                      onPick(w.id);
+                      close();
+                    }}
+                    onToggleMenu={() => {
+                      edit.reset();
+                      remove.reset();
+                      setActive(mode === 'menu' ? null : { id: w.id, mode: 'menu' });
+                    }}
+                    onStartRename={() => {
+                      setRenameValue(w.name);
+                      setActive({ id: w.id, mode: 'rename' });
+                    }}
+                    onSaveRename={() => saveRename(w)}
+                    onCancel={() => setActive(null)}
+                    onMakeDefault={() => edit.mutate({ id: w.id, patch: { isDefault: true } })}
+                    onAskDelete={() => setActive({ id: w.id, mode: 'confirm' })}
+                    onConfirmDelete={() => remove.mutate(w.id)}
+                  />
+                );
+              })}
+            </div>
             {loadFailed && <Notice tone="danger">{t('workspaces.loadError')}</Notice>}
           </div>
           <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line p-4">

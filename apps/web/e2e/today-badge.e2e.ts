@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { composeNote, openWorkspaces, signIn, unique } from './helpers';
+import { composeNote, openWorkspaces, signIn, unique, noteCards } from './helpers';
 
 const day = (offset: number) => {
   const d = new Date();
@@ -11,7 +11,7 @@ async function seed(page: Page, body: string, dueDate: string) {
   await composeNote(page, body);
   await page.getByLabel('תאריך יעד').fill(dueDate);
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 }
 
 for (const [label, viewport] of [
@@ -53,7 +53,7 @@ for (const [label, viewport] of [
       await expect(today).toHaveAccessibleName('היום, 2 משימות');
       await expect(today).toContainText('2');
 
-      const card = page.locator('ul.gap-3 > li', { hasText: late });
+      const card = noteCards(page, late);
       // Done notes move into the collapsed "הושלם" section, so the card leaves the list.
       await card.getByRole('button', { name: 'סמן כהושלם' }).click();
       await expect(card).toHaveCount(0);

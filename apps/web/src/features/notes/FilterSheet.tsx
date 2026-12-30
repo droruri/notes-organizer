@@ -12,12 +12,17 @@ import { useTranslation } from 'react-i18next';
 import { DateRangeField } from '../../ui/DateRangeField';
 import { FieldGroup } from '../../ui/FieldGroup';
 import { Sheet } from '../../ui/Sheet';
+import { SidePanel } from '../../ui/SidePanel';
+import { useIsWide } from '../../ui/useIsWide';
 import { useOnline } from '../offline/useOnline';
 import { Chip } from './Chip';
 import { activeCount, matchesDefault, toggle } from './filterState';
 import { TaxonomyFilterGroups } from './TaxonomyFilterGroups';
 
-/** The filters sheet: sort, taxonomy, status, importance, urgency, dates, clear / save default. */
+/**
+ * The filters: sort, taxonomy, status, importance, urgency, dates, clear / save default.
+ * A side panel on desktop, a bottom sheet below `lg`.
+ */
 export function FilterSheet({
   filter,
   onChange,
@@ -41,10 +46,11 @@ export function FilterSheet({
 }) {
   const { t } = useTranslation();
   const online = useOnline();
+  const Panel = useIsWide() ? SidePanel : Sheet;
   const isDefault = savedDefault !== null && matchesDefault(filter, savedDefault);
   const set = (patch: Partial<NoteFilter>) => onChange({ ...filter, ...patch });
   return (
-    <Sheet title={t('filters.sheetTitle')} onClose={onClose}>
+    <Panel title={t('filters.sheetTitle')} onClose={onClose}>
       <div className="flex flex-col gap-4 p-4">
         {sort}
         {taxonomyReady && <TaxonomyFilterGroups filter={filter} taxonomy={taxonomy} set={set} />}
@@ -128,6 +134,6 @@ export function FilterSheet({
           {t('filters.done')}
         </button>
       </div>
-    </Sheet>
+    </Panel>
   );
 }

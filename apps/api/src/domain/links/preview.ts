@@ -91,6 +91,7 @@ export function withLinkLogging(reader: LinkReader): LinkReader {
       const failed = results.filter((r) => !r.ok);
       logger.info(
         {
+          step: 'links',
           ms: since(started),
           read: results.length - failed.length,
           failed: failed.length,

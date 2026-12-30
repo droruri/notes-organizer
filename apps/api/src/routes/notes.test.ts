@@ -18,6 +18,30 @@ const verifyToken: VerifyToken = async (token) => {
 const databaseUrl = process.env.DATABASE_URL;
 const today = new Date().toISOString().slice(0, 10);
 
+function multipart(file: { data: Buffer; type: string } | null, fields: Record<string, string>) {
+  const boundary = 'xBOUNDARYx';
+  const parts: Buffer[] = [];
+  for (const [k, v] of Object.entries(fields)) {
+    parts.push(
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`),
+    );
+  }
+  if (file) {
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="audio"; filename="voice"\r\nContent-Type: ${file.type}\r\n\r\n`,
+      ),
+      file.data,
+      Buffer.from('\r\n'),
+    );
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
+  return {
+    payload: Buffer.concat(parts),
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+  };
+}
+
 describe.skipIf(!databaseUrl)('notes routes against the local stack', () => {
   const pool = createPool(databaseUrl ?? '');
   const ai = createFakeAi();
@@ -461,34 +485,6 @@ describe.skipIf(!databaseUrl)('notes routes against the local stack', () => {
   });
 
   describe('voice notes', () => {
-    function multipart(
-      file: { data: Buffer; type: string } | null,
-      fields: Record<string, string>,
-    ) {
-      const boundary = 'xBOUNDARYx';
-      const parts: Buffer[] = [];
-      for (const [k, v] of Object.entries(fields)) {
-        parts.push(
-          Buffer.from(
-            `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`,
-          ),
-        );
-      }
-      if (file) {
-        parts.push(
-          Buffer.from(
-            `--${boundary}\r\nContent-Disposition: form-data; name="audio"; filename="voice"\r\nContent-Type: ${file.type}\r\n\r\n`,
-          ),
-          file.data,
-          Buffer.from('\r\n'),
-        );
-      }
-      parts.push(Buffer.from(`--${boundary}--\r\n`));
-      return {
-        payload: Buffer.concat(parts),
-        headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
-      };
-    }
     const upload = (
       file: { data: Buffer; type: string } | null,
       who = mine,
@@ -820,5 +816,103 @@ describe.skipIf(!databaseUrl)('notes outcome logs against the local stack', () =
       to: null,
     });
     expect(JSON.stringify(lines)).not.toContain('secret info');
+  });
+
+  describe('timing lines of a note', () => {
+    const SECRET = 'secret note text';
+    const LINK = 'http://127.0.0.1/private';
+    const capture = () =>
+      captureLogs({
+        db: pool,
+        turns: [{ value: {} }, { value: {} }],
+        verifyToken,
+        allowedEmails: new Set([ME.email]),
+      });
+    const STEPS: Record<string, string> = {
+      'links read': 'links',
+      'prompt answered': 'prompt',
+      'note classified': 'classify',
+      'draft saved': 'save',
+      'draft duplicate': 'save',
+      'transcription end': 'transcription',
+    };
+    const stepped = (lines: ReturnType<typeof capture>['lines']) =>
+      lines.filter((l) => (l.msg ?? '') in STEPS);
+    const expectTagged = (lines: ReturnType<typeof capture>['lines'], tag: string) => {
+      for (const line of stepped(lines)) {
+        expect(line).toMatchObject({ level: 30, tag, step: STEPS[line.msg ?? ''] });
+      }
+      expect(new Set(stepped(lines).map((l) => l.reqId)).size).toBe(1);
+    };
+
+    it('logs each stage of a text note, its duplicate and analyze again', async () => {
+      const { app, lines } = capture();
+      const payload = {
+        body: `${SECRET} ${LINK}`,
+        clientId: crypto.randomUUID(),
+        today,
+        locale: 'en',
+      };
+      const post = { method: 'POST' as const, url: '/notes', headers, payload };
+      const first = await app.inject(post);
+      const saved = lines.splice(0);
+      await app.inject(post);
+      const duplicate = lines.splice(0);
+      await app.inject({
+        method: 'POST',
+        url: `/notes/${Note.shape.id.parse(first.json().note.id)}/analyze`,
+        headers,
+        payload: { today, locale: 'en' },
+      });
+      const analyzed = lines.splice(0);
+      await app.close();
+
+      expect(stepped(saved).map((l) => l.msg)).toEqual([
+        'links read',
+        'prompt answered',
+        'note classified',
+        'draft saved',
+      ]);
+      expectTagged(saved, 'add-note');
+      expect(saved.find((l) => l.msg === 'note classified')).toMatchObject({
+        loadMs: expect.any(Number),
+        linksMs: expect.any(Number),
+        aiMs: expect.any(Number),
+      });
+      expect(saved.find((l) => l.msg === 'draft saved')).toMatchObject({ ms: expect.any(Number) });
+      expect(stepped(duplicate).map((l) => l.msg)).toEqual(['draft duplicate']);
+      expectTagged(duplicate, 'add-note');
+      expect(stepped(analyzed).map((l) => l.msg)).toEqual([
+        'links read',
+        'prompt answered',
+        'note classified',
+      ]);
+      expectTagged(analyzed, 'analyze-note');
+      expect(JSON.stringify(stepped([...saved, ...analyzed]))).not.toContain(SECRET);
+      expect(JSON.stringify(stepped([...saved, ...analyzed]))).not.toContain('/private');
+    });
+
+    it('tags the lines of a voice note, transcription included', async () => {
+      const { app, lines } = capture();
+      const { payload, headers: type } = multipart(
+        { data: Buffer.from([1, 2, 3]), type: 'audio/webm' },
+        { clientId: crypto.randomUUID(), today, locale: 'en' },
+      );
+      const res = await app.inject({
+        method: 'POST',
+        url: '/notes',
+        payload,
+        headers: { ...headers, ...type },
+      });
+      await app.close();
+      expect(res.statusCode).toBe(201);
+      expect(stepped(lines).map((l) => l.msg)).toEqual([
+        'transcription end',
+        'prompt answered',
+        'note classified',
+        'draft saved',
+      ]);
+      expectTagged(lines, 'add-note');
+    });
   });
 });

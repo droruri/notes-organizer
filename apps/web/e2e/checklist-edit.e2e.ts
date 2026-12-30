@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { composeNote, signIn, unique } from './helpers';
+import { composeNote, signIn, unique, noteCards } from './helpers';
 
 async function makeAndOpenEditor(page: Page) {
   await signIn(page);
   const head = unique('עריכה');
   await composeNote(page, head);
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: head });
+  const card = noteCards(page, head);
   await card.getByRole('button', { name: head }).click();
   await page.getByRole('button', { name: 'עריכה', exact: true }).click();
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]+\/edit$/);

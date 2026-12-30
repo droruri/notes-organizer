@@ -52,6 +52,8 @@ export async function linkContexts(links: LinkReader, body: string): Promise<Lin
   return [...read, ...urls.slice(MAX_READ_LINKS).map((url): LinkContext => ({ url, ok: false }))];
 }
 
+const since = (started: number) => Math.round(performance.now() - started);
+
 /** Classify the text and store it as a draft. A repeated `clientId` returns the stored draft. */
 export function createDraft(
   db: Db,
@@ -62,10 +64,13 @@ export function createDraft(
   audio?: repo.Audio,
 ): Promise<Draft> {
   return timed('createDraft', {}, async () => {
+    const started = performance.now();
     const draft = await createDraftUntimed(db, ai, links, userId, input, audio);
     if (draft.created) {
       log().info(
         {
+          step: 'save',
+          ms: since(started),
           noteId: draft.note.id,
           links: extractLinks(input.body).length,
           categories: draft.suggestion.categoryIds.length,
@@ -77,7 +82,7 @@ export function createDraft(
         'draft saved',
       );
     } else {
-      log().info({ noteId: draft.note.id }, 'draft duplicate');
+      log().info({ step: 'save', noteId: draft.note.id }, 'draft duplicate');
     }
     return draft;
   });
@@ -140,18 +145,25 @@ async function classifyNote(
   body: string,
   when: { today: string; locale: NoteAnalyze['locale'] },
 ) {
+  const started = performance.now();
   const [taxonomy, workspaces] = await Promise.all([
     getTaxonomy(db, userId),
     listWorkspaces(db, userId),
   ]);
+  const loadMs = since(started);
+  const linksStarted = performance.now();
+  const contexts = await linkContexts(links, body);
+  const linksMs = since(linksStarted);
+  const aiStarted = performance.now();
   const suggestion = await classify(ai, {
     body,
     today: when.today,
     locale: when.locale,
     taxonomy,
     workspaces,
-    links: await linkContexts(links, body),
+    links: contexts,
   });
+  log().info({ step: 'classify', loadMs, linksMs, aiMs: since(aiStarted) }, 'note classified');
   return { suggestion, workspaces };
 }
 

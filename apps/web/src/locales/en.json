@@ -41,7 +41,6 @@
     "suggesting": "Claude is thinking…",
     "empty": "No notes yet",
     "noMatches": "No notes match the filter",
-    "draft": "Draft",
     "submit": "Save",
     "submitting": "Saving…",
     "submittingSlow": "Still working, this is taking a while…",
@@ -101,6 +100,8 @@
       "noMatch": "No category by that name. You can create it in the form.",
       "suggested": "Suggested"
     },
+    "moreTags_one": "{{count}} more tag",
+    "moreTags_other": "{{count}} more tags",
     "expand": "Expand",
     "collapse": "Collapse",
     "created": "Created",
@@ -123,13 +124,13 @@
     "editTitle": "Edit note",
     "suggested": "Suggested by Claude",
     "formSettings": {
-      "open": "Settings",
       "title": "Settings",
       "save": "Save settings",
       "cancel": "Cancel",
       "saving": "Saving…",
       "error": "Could not save the settings. Try again.",
       "statusesTitle": "Statuses",
+      "fieldsTitle": "Form fields",
       "quickActionsTitle": "Home screen buttons (mobile)",
       "quickAction": {
         "workspaces": "Workspaces",
@@ -336,7 +337,6 @@
   "taxonomy": {
     "menu": "Categories & tags",
     "title": "Categories & tags",
-    "back": "Back",
     "loading": "Loading…",
     "newCategory": "New category",
     "addCategory": "Add category",
@@ -369,7 +369,6 @@
     },
     "importance": {
       "labelFor": "Default importance for {{name}}",
-      "label": "Default importance",
       "none": "None",
       "important": "Important",
       "not_important": "Not important",
@@ -387,7 +386,6 @@
   "users": {
     "menu": "Users",
     "title": "Users",
-    "back": "Back",
     "admin": "Admin",
     "emailLabel": "Google email",
     "adminCheckbox": "Admin",
@@ -459,7 +457,6 @@
     "dialogHint_one": "{{count}} note was written offline. Open it to review and send.",
     "dialogHint_other": "{{count}} notes were written offline. Open one to review and send.",
     "voiceNote": "Voice note",
-    "send": "Send",
     "later": "Later",
     "deleteItem": "Delete {{name}}",
     "deleteAll": "Delete all",
@@ -467,6 +464,11 @@
     "deleted_other": "{{count}} notes deleted",
     "deleteFailed": "Could not delete from this device.",
     "dismiss": "Dismiss"
+  },
+  "sidebar": {
+    "recent": "Recent",
+    "more": "More",
+    "untitled": "Untitled"
   },
   "workspaces": {
     "menu": "Workspaces",
@@ -500,8 +502,7 @@
     "filter": "Snoozed",
     "button": "Snooze",
     "until": "Snoozed until {{date}}",
-    "toast": "Snoozed until {{date}}",
-    "woke": "Note is back"
+    "toast": "Snoozed until {{date}}"
   },
   "reminders": {
     "title": "Reminders",

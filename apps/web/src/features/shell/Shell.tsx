@@ -25,7 +25,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 to={ROUTES.notes}
                 className="-mx-1.5 flex items-center gap-2.5 rounded-[var(--r-md)] px-1.5 py-0.5 text-start pointer-coarse:min-h-11"
               >
-                <span className="grid size-8 place-items-center rounded-[var(--r-sm)] bg-accent text-[var(--accent-fg)] shadow-sm">
+                <span className="grid size-8 place-items-center rounded-[var(--r-sm)] bg-accent text-[var(--accent-fg)]">
                   <Icon name="note" size={18} />
                 </span>
                 {t('app.name')}
@@ -37,7 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
       )}
-      <OfflineBanner />
+      <OfflineBanner docked={signedIn} />
       <main
         className={`mx-auto w-full max-w-3xl px-4 text-start ${signedIn ? 'pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:ps-[17rem] lg:pb-12' : state === 'loading' ? 'grid min-h-dvh place-items-center' : 'pt-6 pb-28 sm:pb-12'}`}
       >

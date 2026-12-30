@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { composeNote, signIn, unique, openWorkspaces } from './helpers';
+import { composeNote, signIn, unique, openWorkspaces, noteCards } from './helpers';
 
 const widths = [375, 1280];
 
@@ -23,7 +23,7 @@ for (const width of widths) {
 
     await composeNote(page, bodyA);
     await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-    await expect(page.locator('ul.gap-3 > li', { hasText: bodyA })).toBeVisible();
+    await expect(noteCards(page, bodyA)).toBeVisible();
 
     if (initialChips === 0) await expect(chip).toHaveCount(0);
     const dialog = page.getByRole('dialog', { name: 'מרחבי עבודה' });
@@ -37,20 +37,20 @@ for (const width of widths) {
       await expect(page.getByRole('heading', { name: ws, exact: true })).toBeVisible();
       await composeNote(page, bodyB);
       await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-      await expect(page.locator('ul.gap-3 > li', { hasText: bodyB })).toBeVisible();
+      await expect(noteCards(page, bodyB)).toBeVisible();
 
       await expect(chip).toBeVisible();
       await expect(chip).toHaveAttribute('aria-pressed', 'false');
       const search = page.getByRole('searchbox').or(page.getByPlaceholder('חיפוש בפתקים')).first();
       await search.fill(tag);
-      await expect(page.locator('ul.gap-3 > li', { hasText: bodyB })).toBeVisible();
-      await expect(page.locator('ul.gap-3 > li', { hasText: bodyA })).toHaveCount(0);
+      await expect(noteCards(page, bodyB)).toBeVisible();
+      await expect(noteCards(page, bodyA)).toHaveCount(0);
 
       await chip.click();
-      const cardA = page.locator('ul.gap-3 > li', { hasText: bodyA });
+      const cardA = noteCards(page, bodyA);
       await expect(cardA).toBeVisible();
       await expect(cardA).toContainText('כללי');
-      await expect(page.locator('ul.gap-3 > li', { hasText: bodyB })).toBeVisible();
+      await expect(noteCards(page, bodyB)).toBeVisible();
 
       await cardA.getByRole('button', { name: bodyA }).click();
       await page.getByRole('button', { name: 'עריכה', exact: true }).click();
@@ -65,8 +65,8 @@ for (const width of widths) {
       await expect(chip).toBeVisible();
       if ((await chip.getAttribute('aria-pressed')) !== 'false') await chip.click();
       await expect(chip).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.locator('ul.gap-3 > li', { hasText: bodyA })).toHaveCount(0);
-      await expect(page.locator('ul.gap-3 > li', { hasText: bodyB })).toBeVisible();
+      await expect(noteCards(page, bodyA)).toHaveCount(0);
+      await expect(noteCards(page, bodyB)).toBeVisible();
     } finally {
       // cleanup: delete the extra workspace, only if this test created it
       if (created) {

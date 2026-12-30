@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, openFormSettings, signIn, unique } from './helpers';
+import { composeNote, openFormSettings, signIn, unique, noteCards } from './helpers';
 
 // Both tests change the dev user's one form-settings record, so they must not run in parallel.
 test.describe.configure({ mode: 'serial' });
@@ -14,7 +14,7 @@ test('hiding the due date applies to the open form, the other form and survives 
 
   await composeNote(page, stored);
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: stored });
+  const card = noteCards(page, stored);
   await expect(card).toBeVisible();
 
   await composeNote(page, draft);
@@ -57,7 +57,7 @@ test('a hidden urgency value is not offered on a new draft but stays on a note t
   await composeNote(page, stored);
   await urgency.selectOption({ label: medium });
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  const card = page.locator('ul.gap-3 > li', { hasText: stored });
+  const card = noteCards(page, stored);
   await expect(card).toBeVisible();
 
   const setMedium = async (offered: boolean) => {

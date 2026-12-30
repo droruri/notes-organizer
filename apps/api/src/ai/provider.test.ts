@@ -1,10 +1,13 @@
 import { MockLanguageModelV4 } from 'ai/test';
-import { simulateReadableStream } from 'ai';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { APICallError, simulateReadableStream } from 'ai';
+import { describe, expect, it } from 'vite-plus/test';
 import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
 import { createAi, createAiFromModels, FAKE_CATEGORIES_ANSWER, type AiEnv } from './provider';
 import { withFallback } from './provider';
+import { addLogFields } from '../requestLog';
+import { allowListDb } from '../test-auth';
+import { captureLogs } from '../test-logs';
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -43,86 +46,134 @@ function streaming(text: string | Error) {
 const schema = z.object({ a: z.string() });
 // Real model object, never called here: no network, no cast.
 const transcription = createGroq({ apiKey: 'unused' }).transcription('whisper-large-v3');
-const build = (classify: MockLanguageModelV4, chat: MockLanguageModelV4, warn = vi.fn()) =>
+const build = (classify: MockLanguageModelV4, chat: MockLanguageModelV4) =>
   createAiFromModels({
-    classify: withFallback(classify, generating('{"a":"fallback"}'), warn),
-    chat: withFallback(chat, streaming('fallback answer'), warn),
+    classify: withFallback(classify, generating('{"a":"fallback"}')),
+    chat: withFallback(chat, streaming('fallback answer')),
     transcription,
   });
 
+/** Runs `run` inside a request (outside one `log()` is silent) and returns the model lines. */
+async function logged(run: () => Promise<unknown>, tag?: string) {
+  const { app, lines } = captureLogs({ db: allowListDb });
+  app.get('/probe', async (req) => {
+    if (tag) addLogFields(req, { tag });
+    await run();
+    return {};
+  });
+  const res = await app.inject({ method: 'GET', url: '/probe' });
+  await app.close();
+  expect(res.statusCode).toBe(200);
+  return {
+    lines,
+    attempts: lines.filter((l) => l.msg === 'model answered' || l.msg === 'model failed'),
+  };
+}
+
+const chat = (ai: ReturnType<typeof build>) =>
+  ai.chat({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: {}, maxSteps: 1 });
+const extract = (ai: ReturnType<typeof build>) => ai.extract({ schema, system: 's', prompt: 'p' });
+
 describe('model fallback', () => {
-  it('uses the primary and logs nothing when it works', async () => {
-    const warn = vi.fn();
-    const ai = build(generating('{"a":"primary"}'), streaming('primary answer'), warn);
-    expect(await ai.extract({ schema, system: 's', prompt: 'p' })).toEqual({
-      ok: true,
-      value: { a: 'primary' },
+  it('uses the primary and logs one answer with its token counts', async () => {
+    const ai = build(generating('{"a":"primary"}'), streaming('primary answer'));
+    const { attempts } = await logged(async () => {
+      expect(await extract(ai)).toEqual({ ok: true, value: { a: 'primary' } });
     });
-    expect(
-      await ai.chat({
-        system: 's',
-        messages: [{ role: 'user', content: 'hi' }],
-        tools: {},
-        maxSteps: 1,
-      }).text,
-    ).toBe('primary answer');
-    expect(warn).not.toHaveBeenCalled();
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({
+      level: 30,
+      msg: 'model answered',
+      step: 'model-attempt',
+      role: 'primary',
+      model: 'mock-model-id',
+      ms: expect.any(Number),
+      inputTokens: 1,
+      outputTokens: 1,
+      reasoningTokens: 0,
+    });
+    const streamed = await logged(async () => expect(await chat(ai).text).toBe('primary answer'));
+    expect(streamed.attempts).toEqual([]);
   });
 
-  it('answers generate on the fallback and warns once when the primary throws', async () => {
-    const warn = vi.fn();
-    const ai = build(generating(new Error('429')), streaming('x'), warn);
-    expect(await ai.extract({ schema, system: 's', prompt: 'p' })).toEqual({
-      ok: true,
-      value: { a: 'fallback' },
+  it('answers generate on the fallback when the primary throws, and logs both attempts', async () => {
+    const secret = new Error('secret provider text');
+    const ai = build(generating(secret), streaming('x'));
+    const { lines, attempts } = await logged(async () => {
+      expect(await extract(ai)).toEqual({ ok: true, value: { a: 'fallback' } });
+    }, 'add-note');
+    expect(attempts.map((l) => [l.msg, l.role])).toEqual([
+      ['model failed', 'primary'],
+      ['model answered', 'fallback'],
+    ]);
+    expect(attempts[0]).toMatchObject({
+      level: 40,
+      step: 'model-attempt',
+      ms: expect.any(Number),
+      timedOut: false,
+      err: { name: 'Error' },
     });
-    expect(warn).toHaveBeenCalledTimes(1);
+    const reqId = lines.find((l) => l.msg === 'incoming request')?.reqId;
+    for (const line of attempts) expect(line).toMatchObject({ tag: 'add-note', reqId });
+    expect(JSON.stringify(lines)).not.toContain('secret provider text');
   });
 
-  it('answers a stream on the fallback and warns once when the primary throws', async () => {
-    const warn = vi.fn();
-    const ai = build(generating('{}'), streaming(new Error('503')), warn);
-    const result = ai.chat({
-      system: 's',
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: {},
-      maxSteps: 1,
+  it('logs the HTTP status of a provider error', async () => {
+    const quota = new APICallError({
+      message: 'secret quota text',
+      url: 'https://provider.test',
+      requestBodyValues: {},
+      statusCode: 429,
+      isRetryable: false,
     });
-    expect(await result.text).toBe('fallback answer');
-    expect(warn).toHaveBeenCalledTimes(1);
+    const ai = build(generating(quota), streaming('x'));
+    const { lines, attempts } = await logged(() => extract(ai));
+    expect(attempts[0]).toMatchObject({ msg: 'model failed', status: 429 });
+    expect(JSON.stringify(lines)).not.toContain('secret quota text');
   });
 
-  it('fails softly when both throw', async () => {
+  it('answers a stream on the fallback and logs the failed primary', async () => {
+    const ai = build(generating('{}'), streaming(new Error('503')));
+    const { attempts } = await logged(async () =>
+      expect(await chat(ai).text).toBe('fallback answer'),
+    );
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({ level: 40, msg: 'model failed', role: 'primary' });
+  });
+
+  it('fails softly when both throw, logging both', async () => {
     const ai = createAiFromModels({
-      classify: withFallback(generating(new Error('a')), generating(new Error('b')), vi.fn()),
-      chat: withFallback(streaming(new Error('a')), streaming(new Error('b')), vi.fn()),
+      classify: withFallback(generating(new Error('a')), generating(new Error('b'))),
+      chat: withFallback(streaming(new Error('a')), streaming(new Error('b'))),
       transcription,
     });
-    expect(await ai.extract({ schema, system: 's', prompt: 'p' })).toMatchObject({ ok: false });
-    const result = ai.chat({
-      system: 's',
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: {},
-      maxSteps: 1,
+    const generated = await logged(async () =>
+      expect(await extract(ai)).toMatchObject({ ok: false }),
+    );
+    const streamed = await logged(async () => {
+      await expect(chat(ai).text).rejects.toThrow();
     });
-    await expect(result.text).rejects.toThrow();
+    for (const { attempts } of [generated, streamed]) {
+      expect(attempts.map((l) => [l.msg, l.role])).toEqual([
+        ['model failed', 'primary'],
+        ['model failed', 'fallback'],
+      ]);
+    }
   });
 });
 
 describe('slow primary', () => {
   it('hands over to the fallback when the primary is slower than the timeout', async () => {
-    const warn = vi.fn();
     const slow = new MockLanguageModelV4({ doGenerate: () => new Promise(() => {}) });
     const ai = createAiFromModels({
-      classify: withFallback(slow, generating('{"a":"fallback"}'), warn, 20),
-      chat: withFallback(slow, streaming('fallback answer'), warn, 20),
+      classify: withFallback(slow, generating('{"a":"fallback"}'), 20),
+      chat: withFallback(slow, streaming('fallback answer'), 20),
       transcription,
     });
-    expect(await ai.extract({ schema, system: 's', prompt: 'p' })).toEqual({
-      ok: true,
-      value: { a: 'fallback' },
+    const { attempts } = await logged(async () => {
+      expect(await extract(ai)).toEqual({ ok: true, value: { a: 'fallback' } });
     });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('timed out'));
+    expect(attempts[0]).toMatchObject({ msg: 'model failed', role: 'primary', timedOut: true });
   });
 });
 
@@ -151,7 +202,7 @@ describe('Groq fallback for extract', () => {
       },
     });
     const ai = createAiFromModels({
-      classify: withFallback(generating(new Error('down')), groq('m'), vi.fn()),
+      classify: withFallback(generating(new Error('down')), groq('m')),
       chat: streaming('unused'),
       transcription,
     });

@@ -17,7 +17,7 @@ export function ImportRow({
   const { t } = useTranslation();
   return (
     <div
-      className={`card flex items-start gap-3 p-3.5 transition-opacity duration-150 ${
+      className={`flex items-start gap-3 p-3.5 transition-opacity duration-150 ${
         selected ? '' : 'opacity-55'
       }`}
     >
@@ -29,7 +29,7 @@ export function ImportRow({
         className="check mt-1 shrink-0"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span dir="auto" className="break-words whitespace-pre-wrap">
+        <span dir="auto" className="wrap-anywhere whitespace-pre-wrap">
           {row.body}
         </span>
         {row.suggestion.unreadLinks.length > 0 && (

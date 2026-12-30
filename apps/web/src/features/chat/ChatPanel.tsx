@@ -1,5 +1,5 @@
 import { type Note } from '@notes/shared';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionGroup } from './ActionGroup';
 import { ChatAnswer } from './ChatAnswer';
@@ -30,7 +30,11 @@ export function ChatPanel({
   const { closing, exit, onTransitionEnd } = useExit();
   const close = () => exit(onClose);
   const openNote = (note: Note) => exit(() => onOpenNote(note));
-  useEscape(close);
+  const panel = useRef<HTMLElement>(null);
+  // Covered by the filters panel (inert), Esc belongs to that panel only.
+  useEscape(() => {
+    if (!panel.current?.closest('[inert]')) close();
+  });
 
   const submit = () => {
     const content = input.trim();
@@ -41,6 +45,7 @@ export function ChatPanel({
 
   return (
     <aside
+      ref={panel}
       role="dialog"
       aria-label={t('chat.title')}
       onTransitionEnd={onTransitionEnd}
@@ -79,7 +84,7 @@ export function ChatPanel({
             }
           >
             {m.role === 'user' ? (
-              <p className="whitespace-pre-wrap">{m.content}</p>
+              <p className="wrap-anywhere whitespace-pre-wrap">{m.content}</p>
             ) : (
               <>
                 <ChatAnswer text={m.content} notes={notes} onOpenNote={openNote} />

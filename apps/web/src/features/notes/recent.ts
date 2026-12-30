@@ -55,27 +55,27 @@ export function useRecentNoteIds(): string[] {
   return useMemo(() => parseRecent(raw).map((i) => i.id), [raw]);
 }
 
-/** Up to 8 open notes: the last 5 opened here, then due-today or overdue ones. Done notes never show. */
-export function continueNotes(notes: Note[], recentIds: string[], today: string): Note[] {
+const isListable = (n: Note, today: string): boolean => isOpen(n.status) && !isSnoozed(n, today);
+
+/** The last 5 open notes opened on this device, newest first. Done and snoozed notes never show. */
+export function recentNotes(notes: Note[], recentIds: string[], today: string): Note[] {
   const byId = new Map(notes.map((n) => [n.id, n]));
-  const picked: Note[] = [];
-  const seen = new Set<string>();
-  for (const id of recentIds) {
-    const n = byId.get(id);
-    if (!n || seen.has(id) || !isOpen(n.status) || isSnoozed(n, today)) continue;
-    seen.add(id);
-    picked.push(n);
-    if (picked.length === RECENT) break;
-  }
+  return [...new Set(recentIds)]
+    .flatMap((id) => {
+      const n = byId.get(id);
+      return n && isListable(n, today) ? [n] : [];
+    })
+    .slice(0, RECENT);
+}
+
+/** Up to 8 open notes: the {@link recentNotes}, then due-today or overdue ones. */
+export function continueNotes(notes: Note[], recentIds: string[], today: string): Note[] {
+  const recent = recentNotes(notes, recentIds, today);
+  const seen = new Set(recent.map((n) => n.id));
   const due = notes
     .filter(
-      (n) =>
-        !seen.has(n.id) &&
-        n.dueDate !== null &&
-        n.dueDate <= today &&
-        isOpen(n.status) &&
-        !isSnoozed(n, today),
+      (n) => !seen.has(n.id) && n.dueDate !== null && n.dueDate <= today && isListable(n, today),
     )
     .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
-  return [...picked, ...due].slice(0, MAX);
+  return [...recent, ...due].slice(0, MAX);
 }

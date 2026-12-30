@@ -11,6 +11,7 @@ import { dueNowCount, todayGroups } from '../notes/todayGroups';
 import { Loading } from '../../ui/Loading';
 import { OverlayFallback } from '../../ui/OverlayFallback';
 import { Sheet } from '../../ui/Sheet';
+import { pushWithTransition } from '../../ui/viewTransition';
 import { AppMenu } from './AppMenu';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
@@ -51,17 +52,25 @@ export function Screens() {
   // Same rule as the Today view; ignores the notes list's "all workspaces" switch.
   // `today` is a dep so the next render after midnight recomputes the count without a refetch.
   const today = localToday();
-  const dueCount = useMemo(() => {
+  const scoped = useMemo(() => {
     const all = notes ?? [];
-    const scoped = workspaceId ? all.filter((n) => n.workspaceId === workspaceId) : all;
-    return dueNowCount(todayGroups(scoped, today, DEFAULT_NOTE_SORT));
-  }, [notes, workspaceId, today]);
+    return workspaceId ? all.filter((n) => n.workspaceId === workspaceId) : all;
+  }, [notes, workspaceId]);
+  const dueCount = useMemo(
+    () => dueNowCount(todayGroups(scoped, today, DEFAULT_NOTE_SORT)),
+    [scoped, today],
+  );
   // A pick made inside an open sheet replaces the sheet's history entry, so Back from the
   // new screen returns to the page under the sheet (see useBackClose).
   const pick = (id: NavId) => {
     const options = { replace: moreOpen };
     if (id === 'notes') void navigate(ROUTES.notes, options);
     else if (id === 'today') void navigate(todayPath, options);
+    // Keeps the list's `?view=` / `?tag=`, so closing the new note returns to the same list.
+    else if (id === 'compose')
+      pushWithTransition(
+        () => void navigate({ pathname: ROUTES.compose, search: params.toString() }, options),
+      );
     else if (id === 'chat') void navigate(ROUTES.chat, options);
     else if (id === 'workspaces') setPicking(true);
     else if (id === 'more') setMoreOpen(true);
@@ -81,6 +90,9 @@ export function Screens() {
         currentId={workspace?.id}
         onSwitch={switchTo}
         onManage={() => setPicking(true)}
+        // Nothing until the workspace is known, so other workspaces' notes never flash here.
+        notes={workspaceId ? scoped : []}
+        today={today}
         onPick={pick}
         onSignOut={() => void signOut()}
         isAdmin={isAdmin}
@@ -89,13 +101,15 @@ export function Screens() {
       {moreOpen && (
         <Sheet title={t('app.menu')} onClose={() => setMoreOpen(false)}>
           {(close) => (
-            <AppMenu
-              autoFocus
-              isAdmin={isAdmin}
-              onPick={pick}
-              onSignOut={() => void signOut()}
-              onDone={() => close(true)}
-            />
+            <div className="px-3 pb-2">
+              <AppMenu
+                autoFocus
+                isAdmin={isAdmin}
+                onPick={pick}
+                onSignOut={() => void signOut()}
+                onDone={() => close(true)}
+              />
+            </div>
           )}
         </Sheet>
       )}

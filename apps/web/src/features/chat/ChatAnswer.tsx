@@ -37,12 +37,12 @@ export function ChatAnswer({
           key={`n${i}`}
           type="button"
           onClick={() => onOpenNote(note)}
-          className="mx-0.5 inline rounded-md bg-accent-soft px-1.5 py-0.5 text-sm font-medium text-accent underline-offset-2 hover:underline"
+          className="mx-0.5 inline rounded-md bg-accent-soft px-1.5 py-0.5 text-sm font-medium text-accent-ink underline-offset-2 hover:underline"
         >
           {note.body.slice(0, EXCERPT)}
         </button>,
       );
     }
   }
-  return <p className="whitespace-pre-wrap">{out}</p>;
+  return <p className="wrap-anywhere whitespace-pre-wrap">{out}</p>;
 }

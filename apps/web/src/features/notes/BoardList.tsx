@@ -11,7 +11,7 @@ type ListProps = ComponentProps<typeof NoteList>;
 export function BoardList({
   visible,
   ...list
-}: { visible: Note[] } & Omit<ListProps, 'notes' | 'filtered' | 'foldDone' | 'compact'>) {
+}: { visible: Note[] } & Omit<ListProps, 'notes' | 'filtered' | 'foldDone'>) {
   const { t } = useTranslation();
   const [active, setActive] = useState<Column>('todo');
   const { hiddenStatuses } = list;
@@ -51,7 +51,7 @@ export function BoardList({
           <section
             key={c}
             aria-label={t(`notes.status.${c}`)}
-            className={`${c === shown ? 'flex' : 'hidden'} min-w-0 flex-col gap-2 @3xl:flex`}
+            className={`${c === shown ? 'flex' : 'hidden'} min-w-0 flex-col gap-2 @3xl:flex @3xl:[&>ul]:grid-cols-1`}
           >
             <h3 className="hidden px-1 text-sm font-semibold text-muted tabular-nums @3xl:block">
               {label(c)}
@@ -59,7 +59,7 @@ export function BoardList({
             {groups[c].length === 0 ? (
               <p className="card p-4 text-center text-sm text-muted">{t('board.emptyColumn')}</p>
             ) : (
-              <NoteList {...list} notes={groups[c]} filtered compact />
+              <NoteList {...list} notes={groups[c]} filtered />
             )}
           </section>
         ))}

@@ -1,29 +1,14 @@
-import type { Category, Note, NoteStatus, Taxonomy } from '@notes/shared';
+import type { Note, NoteStatus, Taxonomy } from '@notes/shared';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Section } from '../../ui/Section';
 import { useDensity } from './density';
 import { NoteCard } from './NoteCard';
+import { noteCategories, toCategoryOrder } from './noteCategories';
 import { EmptyNotes } from './EmptyNotes';
 import { NoteRow } from './NoteRow';
 import { useFreshIds } from './useFreshIds';
 import { usePaging } from './usePaging';
-
-type CategoryOrder = Map<string, { c: Category; i: number }>;
-
-// Per note, the categories in taxonomy order. Cached per note object and per category map, so a
-// card keeps the same `categories` array while its note and the taxonomy are unchanged.
-const categoriesCache = new WeakMap<Note, { order: CategoryOrder; cats: Category[] }>();
-function noteCategories(note: Note, order: CategoryOrder): Category[] {
-  const hit = categoriesCache.get(note);
-  if (hit && hit.order === order) return hit.cats;
-  const cats = [...new Set(note.categoryIds)]
-    .flatMap((id) => order.get(id) ?? [])
-    .sort((a, b) => a.i - b.i)
-    .map(({ c }) => c);
-  categoriesCache.set(note, { order, cats });
-  return cats;
-}
 
 export const NoteList = memo(function NoteList({
   notes,
@@ -40,7 +25,6 @@ export const NoteList = memo(function NoteList({
   workspaceNames,
   selectedId,
   foldDone = false,
-  compact: forceCompact = false,
 }: {
   notes: Note[];
   /** Notes exist, but the filter hides all of them. */
@@ -62,11 +46,9 @@ export const NoteList = memo(function NoteList({
   selectedId?: string | undefined;
   /** Put done notes behind one closed "Done (N)" row after the open ones. */
   foldDone?: boolean;
-  /** Render rows whatever the saved density is (the board uses this). */
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const compact = useDensity() === 'compact' || forceCompact;
+  const compact = useDensity() === 'compact';
   const freshIds = useFreshIds();
   const split = useMemo(() => {
     if (!foldDone) return null;
@@ -77,10 +59,7 @@ export const NoteList = memo(function NoteList({
   }, [notes, foldDone]);
   const { shown, more, sentinel } = usePaging(notes);
   // One id → category map per taxonomy, so each card looks its categories up instead of filtering.
-  const categoryOrder = useMemo<CategoryOrder>(
-    () => new Map(taxonomy.categories.map((c, i) => [c.id, { c, i }])),
-    [taxonomy.categories],
-  );
+  const categoryOrder = useMemo(() => toCategoryOrder(taxonomy), [taxonomy]);
   // One stable array per note, so memoized rows skip re-rendering.
   const compactCategories = useMemo(
     () => new Map(notes.map((n) => [n.id, noteCategories(n, categoryOrder)] as const)),
@@ -105,7 +84,6 @@ export const NoteList = memo(function NoteList({
           workspaceNames={workspaceNames}
           selectedId={selectedId}
           onAdd={onAdd}
-          compact={forceCompact}
         />
         {split.done.length > 0 && (
           <Section title={t('notes.status.done')} count={split.done.length} collapsible>
@@ -122,7 +100,6 @@ export const NoteList = memo(function NoteList({
               statusPendingId={statusPendingId}
               workspaceNames={workspaceNames}
               selectedId={selectedId}
-              compact={forceCompact}
             />
           </Section>
         )}
@@ -133,7 +110,14 @@ export const NoteList = memo(function NoteList({
     return <EmptyNotes filtered={filtered} onAdd={onAdd} />;
   }
   return (
-    <ul className={compact ? 'card flex flex-col divide-y divide-line p-0' : 'flex flex-col gap-3'}>
+    <ul
+      data-testid={compact ? undefined : 'note-list'}
+      className={
+        compact
+          ? 'card flex flex-col divide-y divide-line p-0'
+          : 'grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-3'
+      }
+    >
       {notes
         .slice(0, shown)
         .map((n) =>
@@ -153,7 +137,6 @@ export const NoteList = memo(function NoteList({
             <NoteCard
               key={n.id}
               note={n}
-              taxonomy={taxonomy}
               categories={noteCategories(n, categoryOrder)}
               today={today}
               onOpen={onOpen}
@@ -168,7 +151,7 @@ export const NoteList = memo(function NoteList({
             />
           ),
         )}
-      {more && <li ref={sentinel} aria-hidden className="h-px" />}
+      {more && <li ref={sentinel} aria-hidden className="col-span-full h-px" />}
     </ul>
   );
 });

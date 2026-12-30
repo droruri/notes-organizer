@@ -23,6 +23,21 @@ describe('TabBar', () => {
     expect(onPick.mock.calls.map((c) => c[0])).toEqual(['workspaces', 'more']);
   });
 
+  it('puts a "+" named New note in the center and no chat tab', () => {
+    const onPick = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <TabBar onPick={onPick} dueCount={0} />
+      </MemoryRouter>,
+    );
+    const add = screen.getByRole('button', { name: i18n.t('notes.add') });
+    expect(screen.getAllByRole('button')[2]).toBe(add);
+    expect(add.textContent).toBe('');
+    expect(screen.queryByRole('button', { name: i18n.t('chat.open') })).toBeNull();
+    fireEvent.click(add);
+    expect(onPick).toHaveBeenCalledWith('compose');
+  });
+
   it('shows the due count on Today, 99+ above 99, nothing at zero', () => {
     const view = (count: number) =>
       render(

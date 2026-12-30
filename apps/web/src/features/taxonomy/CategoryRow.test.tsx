@@ -1,12 +1,10 @@
-import type { Category, Tag } from '@notes/shared';
+import type { Category } from '@notes/shared';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { i18n } from '../../lib/i18n';
 import { CategoryRow } from './CategoryRow';
-import type { RowActions } from './taxonomyActions';
 
 const C1 = '00000000-0000-4000-8000-000000000001';
-const T1 = '00000000-0000-4000-8000-0000000000a1';
 
 beforeEach(async () => {
   await i18n.changeLanguage('he');
@@ -17,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const category = (overrides: Partial<Category> = {}, tags: Tag[] = []) => ({
+const category = (overrides: Partial<Category> = {}) => ({
   id: C1,
   name: 'עבודה',
   deleted: false,
@@ -25,88 +23,50 @@ const category = (overrides: Partial<Category> = {}, tags: Tag[] = []) => ({
   color: 'slate' as const,
   pinned: false,
   ...overrides,
-  tags,
+  tags: [],
 });
 
-function actions(overrides: Partial<RowActions> = {}): RowActions {
-  return {
-    busy: false,
-    draft: '',
-    setDraft: vi.fn(),
-    cancel: vi.fn(),
-    isRenaming: () => false,
-    isAddingTag: () => false,
-    startRename: vi.fn(),
-    startAddTag: vi.fn(),
-    submitRename: vi.fn(),
-    submitTag: vi.fn(),
-    remove: vi.fn(),
-    restore: vi.fn(),
-    setImportance: vi.fn(),
-    setColor: vi.fn(),
-    setPinned: vi.fn(),
-    ...overrides,
-  };
-}
-
-function renderRow(c: ReturnType<typeof category>, a: RowActions) {
-  return render(
+function renderRow(props: { wide: boolean; open: boolean; deleted?: boolean }) {
+  const onSelect = vi.fn();
+  render(
     <ul>
-      <CategoryRow category={c} actions={a} onTag={vi.fn()} />
+      <CategoryRow
+        category={category({ deleted: props.deleted ?? false })}
+        wide={props.wide}
+        open={props.open}
+        reveal={false}
+        onSelect={onSelect}
+      >
+        <p>editor</p>
+      </CategoryRow>
     </ul>,
   );
+  return { onSelect, button: screen.getByRole('button', { name: /עבודה/ }) };
 }
 
 describe('CategoryRow', () => {
-  it('renames and deletes a live category through its buttons', () => {
-    const a = actions();
-    renderRow(category(), a);
-    fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('taxonomy.renameItem', { name: 'עבודה' }) }),
+  it('is an accordion header on the phone, with the editor under it only when open', () => {
+    const closed = renderRow({ wide: false, open: false });
+    expect(closed.button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('editor')).toBeNull();
+    fireEvent.click(closed.button);
+    expect(closed.onSelect).toHaveBeenCalledOnce();
+    cleanup();
+    expect(renderRow({ wide: false, open: true }).button.getAttribute('aria-expanded')).toBe(
+      'true',
     );
-    expect(a.startRename).toHaveBeenCalledWith('category', C1, 'עבודה');
-    fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('taxonomy.deleteItem', { name: 'עבודה' }) }),
-    );
-    expect(a.remove).toHaveBeenCalledWith('category', C1);
+    expect(screen.getByText('editor')).toBeTruthy();
   });
 
-  it('pins the category with the toggled state', () => {
-    const a = actions();
-    renderRow(category({ pinned: false }), a);
-    fireEvent.click(
-      screen.getByRole('button', {
-        pressed: false,
-        name: i18n.t('taxonomy.pin.pin', { name: 'עבודה' }),
-      }),
-    );
-    expect(a.setPinned).toHaveBeenCalledWith(C1, true);
+  it('marks the current list item on desktop and holds no editor', () => {
+    const { button } = renderRow({ wide: true, open: true });
+    expect(button.getAttribute('aria-current')).toBe('true');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
+    expect(screen.queryByText('editor')).toBeNull();
   });
 
-  it('restores a deleted category and offers no add-tag button', () => {
-    const a = actions();
-    renderRow(category({ deleted: true }), a);
+  it('says when the category is deleted', () => {
+    renderRow({ wide: true, open: false, deleted: true });
     expect(screen.getByText(i18n.t('taxonomy.deleted'))).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('taxonomy.restoreItem', { name: 'עבודה' }) }),
-    );
-    expect(a.restore).toHaveBeenCalledWith('category', C1);
-    expect(
-      screen.queryByRole('button', { name: i18n.t('taxonomy.addTagTo', { name: 'עבודה' }) }),
-    ).toBeNull();
-  });
-
-  it('starts the add-tag form for a live category', () => {
-    const a = actions();
-    renderRow(category(), a);
-    fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('taxonomy.addTagTo', { name: 'עבודה' }) }),
-    );
-    expect(a.startAddTag).toHaveBeenCalledWith(C1);
-  });
-
-  it('renders its tags as rows', () => {
-    renderRow(category({}, [{ id: T1, categoryId: C1, name: 'דחוף', deleted: false }]), actions());
-    expect(screen.getByRole('button', { name: 'דחוף' })).toBeTruthy();
   });
 });

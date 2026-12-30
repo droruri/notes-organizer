@@ -1,10 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, loadOfflineChunks, signIn, unique } from './helpers';
+import { composeNote, loadOfflineChunks, signIn, unique, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const card = (page: import('@playwright/test').Page, text: string) =>
-  page.locator('ul.gap-3 > li', { hasText: text });
 // The dev user's list is long and capped; narrow it to this run's note first.
 const find = (page: import('@playwright/test').Page, text: string) =>
   page.getByRole('combobox', { name: 'חיפוש בפתקים' }).fill(text);
@@ -21,27 +19,29 @@ test('notes hooks: list, create, edit, status, delete+undo, re-analyze', async (
   await composeNote(page, body);
   await save(page);
   await find(page, body);
-  await expect(card(page, body)).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 
   // edit
-  await card(page, body).getByText(body).click();
+  await noteCards(page, body).getByText(body).click();
   await edit(page);
   const edited = `${body} edited`;
   await page.getByRole('textbox', { name: 'טקסט' }).fill(edited);
   await save(page);
   await page.getByRole('button', { name: 'חזרה' }).click();
   await find(page, body);
-  await expect(card(page, edited)).toBeVisible();
+  await expect(noteCards(page, edited)).toBeVisible();
 
   // status
-  await card(page, edited)
+  await noteCards(page, edited)
     .getByRole('button', { name: /העבר ל/ })
     .click();
-  await expect(card(page, edited).locator('.pill-dot').first()).not.toHaveText('לביצוע');
+  await expect(
+    noteCards(page, edited).getByRole('button', { name: /העבר ל/ }),
+  ).not.toHaveAccessibleName(/^לביצוע —/);
   await page.screenshot({ path: '/tmp/e2e-shots/hooks-status.png' });
 
   // re-analyze in editor
-  await card(page, edited).getByText(edited).click();
+  await noteCards(page, edited).getByText(edited).click();
   await edit(page);
   await page.getByRole('button', { name: 'ניתוח מחדש' }).click();
   await expect(page.getByRole('button', { name: 'ניתוח מחדש' })).toBeEnabled();
@@ -52,18 +52,18 @@ test('notes hooks: list, create, edit, status, delete+undo, re-analyze', async (
   await page.getByRole('button', { name: 'מחיקה', exact: true }).click();
   const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'מחיקה', exact: true });
   if (await confirm.isVisible()) await confirm.click();
-  await expect(card(page, edited)).toHaveCount(0);
+  await expect(noteCards(page, edited)).toHaveCount(0);
   await expect(page.getByText('ההערה נמחקה')).toBeVisible();
   await page.screenshot({ path: '/tmp/e2e-shots/hooks-undo-toast.png' });
   await page.getByRole('button', { name: 'ביטול', exact: true }).click();
-  await expect(card(page, edited)).toBeVisible();
+  await expect(noteCards(page, edited)).toBeVisible();
 
   // cleanup
-  await card(page, edited).getByText(edited).click();
+  await noteCards(page, edited).getByText(edited).click();
   await edit(page);
   await page.getByRole('button', { name: 'מחיקה', exact: true }).click();
   if (await confirm.isVisible()) await confirm.click();
-  await expect(card(page, edited)).toHaveCount(0);
+  await expect(noteCards(page, edited)).toHaveCount(0);
 });
 
 test('notes hooks: offline create is queued and resent exactly once', async ({ page, context }) => {
@@ -92,14 +92,14 @@ test('notes hooks: offline create is queued and resent exactly once', async ({ p
   // The resent note reaches the list once its review is saved (as before this change).
   await save(page);
   await find(page, body);
-  await expect(card(page, body)).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
   await page.waitForTimeout(1000);
-  await expect(card(page, body)).toHaveCount(1);
+  await expect(noteCards(page, body)).toHaveCount(1);
   console.log('POST /notes count', posts);
-  await card(page, body).getByText(body).click();
+  await noteCards(page, body).getByText(body).click();
   await edit(page);
   await page.getByRole('button', { name: 'מחיקה', exact: true }).click();
   const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'מחיקה', exact: true });
   if (await confirm.isVisible()) await confirm.click();
-  await expect(card(page, body)).toHaveCount(0);
+  await expect(noteCards(page, body)).toHaveCount(0);
 });

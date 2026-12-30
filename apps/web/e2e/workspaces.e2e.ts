@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { composeNote, signIn, unique, openWorkspaces } from './helpers';
+import { composeNote, signIn, unique, openWorkspaces, noteCards } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -23,7 +23,7 @@ test('delete a workspace moves its notes to the default; rename and make default
 
   await composeNote(page, body);
   await page.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 
   await openDialog(page);
   const defaultRow = dialog.getByRole('radio', { name: /ברירת מחדל/ });
@@ -70,5 +70,5 @@ test('delete a workspace moves its notes to the default; rename and make default
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading', { name: defaultName, exact: true })).toBeVisible();
-  await expect(page.locator('ul.gap-3 > li', { hasText: body })).toBeVisible();
+  await expect(noteCards(page, body)).toBeVisible();
 });

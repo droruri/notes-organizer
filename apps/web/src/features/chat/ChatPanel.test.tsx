@@ -140,3 +140,20 @@ describe('ChatPanel', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 });
+
+describe('ChatPanel under the filters panel', () => {
+  it('ignores Esc while its pane is inert', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    const { container } = render(<ChatPanel notes={[]} onOpenNote={vi.fn()} onClose={onClose} />);
+    container.setAttribute('inert', '');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    act(() => void vi.advanceTimersByTime(400));
+    expect(onClose).not.toHaveBeenCalled();
+    container.removeAttribute('inert');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    act(() => void vi.advanceTimersByTime(400));
+    expect(onClose).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+});

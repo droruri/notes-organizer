@@ -8,7 +8,7 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
-const handlers = () => ({ onChat: vi.fn(), onRecord: vi.fn(), onNew: vi.fn(), onQuick: vi.fn() });
+const handlers = () => ({ onChat: vi.fn(), onRecord: vi.fn(), onQuick: vi.fn() });
 
 describe('NotesHeader', () => {
   it('shows the title and wires the chat and record buttons', () => {
@@ -33,7 +33,7 @@ describe('NotesHeader', () => {
     render(<NotesHeader title="Inbox" count={0} quickActions={['workspaces', 'import']} {...h} />);
     const workspaces = screen.getByRole('button', { name: 'Workspaces' });
     expect(workspaces.getAttribute('data-quick-action')).toBe('workspaces');
-    fireEvent.click(screen.getByRole('button', { name: 'New note' }));
-    expect(h.onNew).toHaveBeenCalledOnce();
+    // New note lives in the tab bar and the sidebar.
+    expect(screen.queryByRole('button', { name: 'New note' })).toBeNull();
   });
 });
