@@ -6,11 +6,18 @@ import { NavBar } from '../../ui/NavBar';
 import { ChecklistView } from './ChecklistView';
 import { NoteCardDetails } from './NoteCardDetails';
 import { Icon } from '../../ui/Icon';
-import { formatDate } from './formatDate';
+import { useIsWide } from '../../ui/useIsWide';
+import { NoteBar } from './NoteBar';
+import { noteCategories, toCategoryOrder } from './noteCategories';
+import { NoteFacts } from './NoteFacts';
+import { NoteLabels } from './NoteLabels';
 import { SnoozeSheet } from './SnoozeSheet';
 import { Notice } from '../../ui/Notice';
 
-/** Read-only page of one note; the Edit button opens the full editor. */
+/**
+ * Read-only page of one note; the Edit button opens the full editor. Desktop: Edit in the nav bar
+ * and the labels as detail rows. Phone: labels after the body and a fixed bottom bar.
+ */
 export function NoteView({
   note,
   taxonomy,
@@ -39,47 +46,49 @@ export function NoteView({
   /** Snooze until a day; `null` wakes. Omit to hide the snooze button. */
   onSnooze?: ((note: Note, day: string | null) => void) | undefined;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [snoozing, setSnoozing] = useState(false);
   const canSnooze =
     onSnooze !== undefined &&
     today !== undefined &&
     (isSnoozed(note, today) || (note.status !== 'done' && note.status !== 'draft'));
   const heading = noteHeading(note);
-  const rows: [string, string][] = [];
-  if (note.dueDate) rows.push([t('notes.dueDate'), formatDate(note.dueDate, i18n.language)]);
-  if (workspaceName) rows.push([t('notes.workspace'), workspaceName]);
+  const wide = useIsWide();
+  const categories = noteCategories(note, toCategoryOrder(taxonomy));
   return (
     <article className="flex flex-col gap-4 lg:max-w-2xl">
       <NavBar
         title={t('notes.viewTitle')}
         onBack={onBack}
         action={
-          <button
-            type="button"
-            onClick={onEdit}
-            onPointerEnter={() => void loadEditor()}
-            onFocus={() => void loadEditor()}
-            className="btn btn-primary min-h-11 lg:min-h-0"
-          >
-            {t('notes.edit')}
-          </button>
+          wide && (
+            <button
+              type="button"
+              onClick={onEdit}
+              onPointerEnter={() => void loadEditor()}
+              onFocus={() => void loadEditor()}
+              className="btn btn-primary"
+            >
+              {t('notes.edit')}
+            </button>
+          )
         }
       />
       <h2
         dir="auto"
-        className={`text-2xl leading-snug font-bold break-words lg:text-4xl ${heading.fallback ? 'truncate' : ''}`}
+        className={`text-2xl leading-snug font-extrabold break-words lg:text-4xl lg:font-bold ${heading.fallback ? 'truncate' : ''}`}
       >
         {heading.text}
       </h2>
-      {note.status && note.status !== 'draft' && (
+      {!wide && note.status && note.status !== 'draft' && (
         <span className="pill self-start">{t(`notes.status.${note.status}`)}</span>
       )}
-      {canSnooze && (
+      <NoteFacts note={note} categories={categories} workspaceName={workspaceName} wide={wide} />
+      {wide && canSnooze && (
         <button
           type="button"
           onClick={() => setSnoozing(true)}
-          className="btn min-h-11 self-start text-muted lg:min-h-0"
+          className="btn self-start text-muted"
         >
           <Icon name="clock" size={16} />
           {t('snooze.button')}
@@ -96,16 +105,6 @@ export function NoteView({
           }}
         />
       )}
-      {rows.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-muted">{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
       <ChecklistView
         items={note.checklist}
         disabled={checklistDisabled || !onToggleChecklist}
@@ -115,12 +114,22 @@ export function NoteView({
       {checklistError && <Notice tone="danger">{t('notes.error')}</Notice>}
       <NoteCardDetails
         note={note}
-        taxonomy={taxonomy}
         showBody
+        showUpdated={wide}
         id={`note-view-${note.id}`}
         onToggleItem={onToggleItem}
         togglePending={togglePending}
       />
+      {!wide && (
+        <>
+          <NoteLabels note={note} categories={categories} />
+          <NoteBar
+            updatedAt={note.updatedAt}
+            onSnoozeClick={canSnooze ? () => setSnoozing(true) : undefined}
+            onEdit={onEdit}
+          />
+        </>
+      )}
     </article>
   );
 }

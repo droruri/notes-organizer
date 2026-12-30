@@ -1,4 +1,4 @@
-import type { Note, Taxonomy } from '@notes/shared';
+import type { Note } from '@notes/shared';
 import { useTranslation } from 'react-i18next';
 import { Attachments } from '../attachments/Attachments';
 import { AudioPlayer } from './AudioPlayer';
@@ -10,27 +10,22 @@ import { formatDate, updatedDate } from './formatDate';
 
 export function NoteCardDetails({
   note,
-  taxonomy,
   showBody,
-  showTags = true,
+  showUpdated = true,
   id,
   onToggleItem,
   togglePending = false,
 }: {
   note: Note;
-  taxonomy: Taxonomy;
   showBody: boolean;
-  /** `false` where `NoteLabels` already lists the tags. */
-  showTags?: boolean;
+  /** `false` where the page's bottom bar already shows it. */
+  showUpdated?: boolean;
   id: string;
   onToggleItem?: ((note: Note, index: number) => void) | undefined;
   togglePending?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const urgent = note.urgency === 'urgent' || note.urgency === 'critical';
-  const tags = taxonomy.categories
-    .flatMap((c) => c.tags)
-    .filter((tag) => note.tagIds.includes(tag.id));
   const updated = updatedDate(note.createdAt, note.updatedAt, i18n.language);
   return (
     <div id={id} className="flex flex-col gap-3">
@@ -81,16 +76,11 @@ export function NoteCardDetails({
           <span className="pill">{t(`notes.importanceValues.${note.importance}`)}</span>
         )}
         <UnreadLinkChips links={note.unreadLinks} />
-        {(showTags ? tags : []).map((tag) => (
-          <span key={tag.id} className={`tag-box ${tag.deleted ? 'line-through opacity-60' : ''}`}>
-            {tag.name}
-          </span>
-        ))}
         <span className="ms-auto text-xs text-muted tabular-nums">
           <span className="sr-only">{t('notes.created')}: </span>
           {formatDate(note.createdAt, i18n.language)}
         </span>
-        {updated && (
+        {showUpdated && updated && (
           <span className="text-xs text-muted tabular-nums">
             {t('notes.updated')} {updated}
           </span>

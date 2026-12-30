@@ -4,27 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Section } from '../../ui/Section';
 import { useDensity } from './density';
 import { NoteCard } from './NoteCard';
+import { noteCategories, toCategoryOrder } from './noteCategories';
 import { EmptyNotes } from './EmptyNotes';
 import { NoteRow } from './NoteRow';
 import { useFreshIds } from './useFreshIds';
 import { usePaging } from './usePaging';
-
-type NoteCategory = Taxonomy['categories'][number];
-type CategoryOrder = Map<string, { c: NoteCategory; i: number }>;
-
-// Per note, the categories in taxonomy order. Cached per note object and per category map, so a
-// card keeps the same `categories` array while its note and the taxonomy are unchanged.
-const categoriesCache = new WeakMap<Note, { order: CategoryOrder; cats: NoteCategory[] }>();
-function noteCategories(note: Note, order: CategoryOrder): NoteCategory[] {
-  const hit = categoriesCache.get(note);
-  if (hit && hit.order === order) return hit.cats;
-  const cats = [...new Set(note.categoryIds)]
-    .flatMap((id) => order.get(id) ?? [])
-    .sort((a, b) => a.i - b.i)
-    .map(({ c }) => c);
-  categoriesCache.set(note, { order, cats });
-  return cats;
-}
 
 export const NoteList = memo(function NoteList({
   notes,
@@ -74,10 +58,7 @@ export const NoteList = memo(function NoteList({
   }, [notes, foldDone]);
   const { shown, more, sentinel } = usePaging(notes);
   // One id → category map per taxonomy, so each card looks its categories up instead of filtering.
-  const categoryOrder = useMemo<CategoryOrder>(
-    () => new Map(taxonomy.categories.map((c, i) => [c.id, { c, i }])),
-    [taxonomy.categories],
-  );
+  const categoryOrder = useMemo(() => toCategoryOrder(taxonomy), [taxonomy]);
   // One stable array per note, so memoized rows skip re-rendering.
   const compactCategories = useMemo(
     () => new Map(notes.map((n) => [n.id, noteCategories(n, categoryOrder)] as const)),
@@ -150,7 +131,6 @@ export const NoteList = memo(function NoteList({
             <NoteCard
               key={n.id}
               note={n}
-              taxonomy={taxonomy}
               categories={noteCategories(n, categoryOrder)}
               today={today}
               onOpen={onOpen}

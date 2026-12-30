@@ -12,12 +12,12 @@ test('taxonomy screen: category and tag CRUD, color, pin, importance, restore', 
   const renamed = `${name} חדש`;
   await page.getByLabel('קטגוריה חדשה').fill(name);
   await page.getByRole('button', { name: 'הוספת קטגוריה' }).click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: `שינוי שם של ${name}` }).click();
   await page.getByLabel(`שם חדש ל${name}`).fill(renamed);
   await page.getByRole('button', { name: 'שמירה' }).click();
-  await expect(page.getByRole('heading', { name: renamed, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: renamed, exact: true })).toBeVisible();
 
   await page
     .getByRole('radiogroup', { name: `צבע של ${renamed}` })

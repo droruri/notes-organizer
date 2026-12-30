@@ -54,7 +54,6 @@ function renderCard(onOpen = vi.fn(), card: Note = note, fresh?: boolean) {
         <NoteCard
           note={card}
           categories={taxonomy.categories}
-          taxonomy={taxonomy}
           today="2026-10-25"
           onOpen={onOpen}
           onStatus={vi.fn()}
@@ -120,7 +119,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={{ ...note, tagIds: [TAG] }}
             categories={tagged.categories}
-            taxonomy={tagged}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -150,7 +148,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={note}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={onStatus}
@@ -175,7 +172,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={note}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -198,7 +194,6 @@ describe('NoteCard collapse', () => {
           <NoteCard
             note={{ ...note, status: 'in_progress' }}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={onStatus}
@@ -250,7 +245,6 @@ describe('NoteCard chips', () => {
           <NoteCard
             note={{ ...note, tagIds: [TAG] }}
             categories={tagged.categories}
-            taxonomy={tagged}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}
@@ -308,7 +302,6 @@ describe('NoteCard checklist', () => {
           <NoteCard
             note={{ ...list, body }}
             categories={taxonomy.categories}
-            taxonomy={taxonomy}
             today="2026-10-25"
             onOpen={vi.fn()}
             onStatus={vi.fn()}

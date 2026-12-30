@@ -55,10 +55,13 @@ test('"approve all" applies the chat action cards in one request', async ({ page
   await closeChat(page);
   await openMenu(page);
   await page.getByRole('menuitem', { name: 'קטגוריות ותגיות' }).click();
-  for (const name of names) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  for (const name of names) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  }
 
   // Clean up: soft-delete the categories this run created.
   for (const name of names) {
+    await page.getByRole('button', { name, exact: true }).click();
     await page.getByRole('button', { name: `מחיקת ${name}` }).click();
   }
 });
@@ -113,6 +116,7 @@ test('"approve all" recolors several categories from chat', async ({ page }) => 
   await openMenu(page);
   await page.getByRole('menuitem', { name: 'קטגוריות ותגיות' }).click();
   for (const name of names) {
+    await page.getByRole('button', { name, exact: true }).click();
     await expect(
       page.getByRole('radiogroup', { name: `צבע של ${name}` }).getByRole('radio', { name: 'כחול' }),
     ).toHaveAttribute('aria-checked', 'true');
