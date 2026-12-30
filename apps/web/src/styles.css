@@ -281,7 +281,7 @@
     color: var(--fg);
     font: inherit;
     font-size: 1rem;
-    transition-property: border-color, box-shadow;
+    transition-property: border-color;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
   }
@@ -290,9 +290,9 @@
     opacity: 1;
   }
   .field:focus-visible {
-    outline: none;
     border-color: var(--accent-ink);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-ink) 22%, transparent);
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 1px;
   }
   textarea.field {
     resize: vertical;
