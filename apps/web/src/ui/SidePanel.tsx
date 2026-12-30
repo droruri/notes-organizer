@@ -53,7 +53,7 @@ export function SidePanel({
       aria-label={title}
       tabIndex={-1}
       onTransitionEnd={onTransitionEnd}
-      className={`enter-drawer ${closing ? 'closing ' : ''}fixed inset-y-0 ${covered ? 'start-side-offset' : 'w-side-panel'} end-0 z-30 flex flex-col border-s border-line bg-surface text-fg outline-none`}
+      className={`enter-drawer ${closing ? 'closing ' : ''}fixed top-[var(--banner-h,0px)] bottom-0 ${covered ? 'start-side-offset' : 'w-side-panel'} end-0 z-30 flex flex-col border-s border-line bg-surface text-fg outline-none`}
     >
       <div className="flex items-center gap-2 border-b border-line px-5 py-2">
         <h2 className="text-lg font-bold">{title}</h2>

@@ -25,4 +25,12 @@ describe('OfflineBanner', () => {
     act(() => reportNetworkFailure());
     expect(screen.getByText('offline.serverBanner')).toBeTruthy();
   });
+
+  it('marks itself docked only when asked, so the desktop panes make room for it', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { rerender } = render(<OfflineBanner />);
+    expect(screen.getByRole('status').hasAttribute('data-docked-banner')).toBe(false);
+    rerender(<OfflineBanner docked />);
+    expect(screen.getByRole('status').hasAttribute('data-docked-banner')).toBe(true);
+  });
 });

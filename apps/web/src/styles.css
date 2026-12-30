@@ -967,7 +967,7 @@
 @media (min-width: 1024px) {
   [data-panes] {
     position: fixed;
-    inset-block: 0;
+    inset-block: var(--banner-h, 0px) 0;
     inset-inline: 16rem 0;
     display: grid;
     grid-template-columns: minmax(20rem, 26rem) 1fr;
@@ -1024,7 +1024,7 @@
 @media (min-width: 1024px) {
   .detail-screen {
     position: fixed;
-    inset-block: 0;
+    inset-block: var(--banner-h, 0px) 0;
     inset-inline: 16rem 0;
     overflow-y: auto;
     overscroll-behavior: contain;
