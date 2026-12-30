@@ -41,7 +41,6 @@
     "suggesting": "Claude חושב…",
     "empty": "אין פתקים עדיין",
     "noMatches": "אין פתקים שמתאימים לסינון",
-    "draft": "טיוטה",
     "submit": "שמירה",
     "submitting": "שומר…",
     "submittingSlow": "עדיין עובד, זה לוקח קצת זמן…",
@@ -127,7 +126,6 @@
     "editTitle": "עריכת פתק",
     "suggested": "הצעה של Claude",
     "formSettings": {
-      "open": "הגדרות",
       "title": "הגדרות",
       "save": "שמירת הגדרות",
       "cancel": "ביטול",
@@ -343,7 +341,6 @@
   "taxonomy": {
     "menu": "קטגוריות ותגיות",
     "title": "קטגוריות ותגיות",
-    "back": "חזרה",
     "loading": "טוען…",
     "newCategory": "קטגוריה חדשה",
     "addCategory": "הוספת קטגוריה",
@@ -376,7 +373,6 @@
     },
     "importance": {
       "labelFor": "חשיבות ברירת מחדל ל{{name}}",
-      "label": "חשיבות ברירת מחדל",
       "none": "ללא",
       "important": "חשוב",
       "not_important": "לא חשוב",
@@ -394,7 +390,6 @@
   "users": {
     "menu": "משתמשים",
     "title": "משתמשים",
-    "back": "חזרה",
     "admin": "מנהל",
     "emailLabel": "כתובת אימייל של Google",
     "adminCheckbox": "מנהל",
@@ -472,7 +467,6 @@
     "dialogHint_two": "{{count}} פתקים נכתבו בלי חיבור. פתח אחד כדי לבדוק ולשלוח.",
     "dialogHint_other": "{{count}} פתקים נכתבו בלי חיבור. פתח אחד כדי לבדוק ולשלוח.",
     "voiceNote": "הודעה קולית",
-    "send": "שלח",
     "later": "אחר כך",
     "deleteItem": "מחיקת {{name}}",
     "deleteAll": "מחיקת הכול",
@@ -519,8 +513,7 @@
     "filter": "נדחו",
     "button": "דחייה",
     "until": "נדחה עד {{date}}",
-    "toast": "נדחה עד {{date}}",
-    "woke": "ההערה חזרה"
+    "toast": "נדחה עד {{date}}"
   },
   "reminders": {
     "title": "תזכורות",
