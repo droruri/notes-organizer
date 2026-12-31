@@ -34,6 +34,7 @@ export RALPH_REPO="$REPO"
 LOGS_DIR="$RALPH_HOME/logs"
 # Per-phase turns and cost, one row per claude run.
 COST_LEDGER="$LOGS_DIR/ralph-costs.tsv"
+DRURI_PLAN="$RALPH_HOME/.claude/skills/druri-plan/SKILL.md"
 # Marks an issue a ralph run is working on, so a local and a cloud run never take the same one.
 LOCK_LABEL="ralph:running"
 # Build runs on sonnet by default; run `RALPH_MODEL=opus ./run-ralph.sh` for hard issues. An issue
@@ -93,7 +94,8 @@ progress() {
 }
 
 # phase_instructions <phase>: the shared instructions plus the steps of one phase, for the prompt.
-# Build also gets the review steps: a small diff is reviewed in the same session.
+# Build also gets the review steps (a small diff is reviewed in the same session) and the full
+# druri-plan skill: pasted in, so the session that writes the code always has it.
 phase_instructions() {
   local parts=(shared "$1") part
   [ "$1" = build ] && parts+=(review)
@@ -102,14 +104,42 @@ phase_instructions() {
     cat "$RALPH_HOME/ralph/$part.md"
     printf '\n'
   done
+  if [ "$1" = build ]; then
+    [ -s "$DRURI_PLAN" ] || { echo "missing $DRURI_PLAN" >&2; exit 1; }
+    printf '<druri-plan-skill>\n'
+    cat "$DRURI_PLAN"
+    printf '</druri-plan-skill>\n'
+  fi
 }
+
+# guardrails_ran <log>: true if one agent in this phase log used druri-plan, ran the diff and
+# finished without an error, i.e. the Guardrails reviewer of ralph/review.md step 8.
+guardrails_ran() {
+  jq -nR -e '
+    reduce (inputs | fromjson? | select(type == "object" and (.message.content? | type) == "array")) as $e ({};
+      reduce ($e.message.content[] | select(type == "object")) as $c (.;
+        if $c.type == "tool_use" and $e.parent_tool_use_id then
+          ($c.input | tostring) as $in |
+          if $in | contains("druri-plan") then .[$e.parent_tool_use_id].skill = true else . end |
+          if $in | contains("git diff") then .[$e.parent_tool_use_id].diff = true else . end
+        elif $c.type == "tool_result" and ($c.is_error != true) and ($e.parent_tool_use_id | not) then
+          .[$c.tool_use_id].done = true
+        else . end)) |
+    any(.[]; .skill and .diff and .done)' "$1" > /dev/null
+}
+
+# In the worktree, so it goes away with it: set once the Guardrails reviewer has run on this issue.
+guardrails_marker() { printf '%s' "$WORKTREE/logs/issue-$ISSUE_NUM.guardrails"; }
 
 # run_claude <phase> <model>: one fresh claude run for one phase of the current issue.
 run_claude() {
   local phase=$1 model=$2
   local log_file="$LOGS_DIR/issue-$ISSUE_NUM.$phase.log"
-  local instructions started
+  local instructions started note=""
   instructions=$(phase_instructions "$phase")
+  if [ "$phase" = review ] && [ ! -f "$(guardrails_marker)" ]; then
+    note="The Guardrails reviewer (step 8) has not run on this issue yet and the script does not merge without it. Spawn it in this session, even if the progress file says the review is done or next: step 10. If the other reviewers already ran, spawn only this one."
+  fi
   # Keep the log of an earlier run of this phase: its cost is in the ledger, so it stays analyzable.
   [ -f "$log_file" ] && mv "$log_file" "${log_file%.log}.$(date -r "$log_file" +%Y%m%dT%H%M%S).log"
   echo -e "\n--- Issue #$ISSUE_NUM: phase $phase on $model (log: $log_file) ---"
@@ -132,6 +162,8 @@ Execute PHASE $phase of the ralph instructions below for Issue #$ISSUE_NUM. Read
 
 $instructions
 
+$note
+
 Your working directory is this issue's worktree, $WORKTREE, already on branch feature/issue-$ISSUE_NUM. Work only inside it.
 
 ISSUE TITLE: $ISSUE_TITLE
@@ -143,6 +175,11 @@ $ISSUE_BODY
     if .type == "text" then .text
     elif .type == "tool_use" then "  → \(.name) \(.input | tostring | .[0:150])"
     else empty end' || true
+
+  if guardrails_ran "$log_file"; then
+    mkdir -p "$WORKTREE/logs"
+    touch "$(guardrails_marker)"
+  fi
 
   # A phase log can hold several claude sessions (the agent stops and is re-invoked after
   # background work): turns sum over all of them; cost, tokens and agents are the final cumulative
@@ -190,9 +227,20 @@ run_phases() {
   local model=$1
   for PHASE in build review merge; do
     # A small diff is reviewed inside the build phase, which then hands off `next: step 10`.
-    if [ "$PHASE" = review ] && grep -q '^next: step 10' "$WORKTREE/logs/issue-$ISSUE_NUM.progress.md" 2>/dev/null; then
+    # Without the Guardrails reviewer that review is incomplete, so the review phase still runs.
+    if [ "$PHASE" = review ] && [ -f "$(guardrails_marker)" ] && grep -q '^next: step 10' "$WORKTREE/logs/issue-$ISSUE_NUM.progress.md" 2>/dev/null; then
       echo "--- Issue #$ISSUE_NUM: review already done in build, skipping ---"
       continue
+    fi
+    # No merge without the Guardrails reviewer: one more review session, then stop.
+    if [ "$PHASE" = merge ] && [ ! -f "$(guardrails_marker)" ]; then
+      echo "--- Issue #$ISSUE_NUM: the druri-plan reviewer did not run. Running the review phase again. ---"
+      run_phase review "$RALPH_CHEAP_MODEL"
+      if [ "$(issue_state)" != "open" ]; then break; fi
+      if [ ! -f "$(guardrails_marker)" ]; then
+        echo "--- Issue #$ISSUE_NUM: still no druri-plan review. Not merging. ---"
+        break
+      fi
     fi
     # Waiting for CI and merging needs no LLM; claude runs the merge phase only when that fails.
     if [ "$PHASE" = merge ] && "$RALPH_HOME/scripts/ralph-merge.sh" "$ISSUE_NUM"; then

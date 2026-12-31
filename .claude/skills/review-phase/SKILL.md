@@ -1,6 +1,6 @@
 ---
 name: review-phase
-description: Run the ralph review phase on the open PR for one GitHub issue — Standards and Spec reviewers in parallel, each finding checked against the code, real ones fixed, checks re-run, issue checklist updated. Use when the user says "review phase for issue N" or types /review-phase N.
+description: Run the ralph review phase on the open PR for one GitHub issue — Standards, Spec and Guardrails (druri-plan) reviewers in parallel, each finding checked against the code, real ones fixed, checks re-run, issue checklist updated. Use when the user says "review phase for issue N" or types /review-phase N.
 argument-hint: <issue-number>
 disable-model-invocation: true
 ---
@@ -17,15 +17,17 @@ If `$ARGUMENTS` is not a single issue number, stop and ask for one.
    No open PR → stop and say so; this skill reviews, it doesn't build. Check out the PR branch,
    `git pull`, and `git fetch origin main` (the diffs below compare with it).
 
-3. **Always run both reviewers** — this skill is an explicit request for a full review, so skip
-   step 8's "under ~150 lines" shortcut. Launch two `caveman:cavecrew-reviewer` Agents **in one
-   message** (parallel). Give each:
+3. **Always run all three reviewers** — this skill is an explicit request for a full review, so skip
+   step 8's "under ~150 lines" shortcut. Launch two `caveman:cavecrew-reviewer` Agents (Standards,
+   Spec) and the `general-purpose` Guardrails Agent, with the model and prompt step 8 gives, **in
+   one message** (parallel). Give each:
    - the issue number, title and acceptance criteria (copy them from the body, don't paraphrase);
    - the diff command `git diff origin/main...HEAD -- . ':!pnpm-lock.yaml'` (not the diff itself);
-   - its axis: **Standards** (conventions in `CLAUDE.md`) or **Spec** (does the diff meet every
-     acceptance criterion; name any criterion with no code or no test);
+   - its axis: **Standards** (conventions in `CLAUDE.md`), **Spec** (does the diff meet every
+     acceptance criterion; name any criterion with no code or no test) or **Guardrails** (the
+     `/druri-plan` rules);
    - the limits from step 8: run the diff command once, open other files only to confirm a
-     suspected finding, at most ~10 tool calls, one line per finding;
+     suspected finding, at most ~10 tool calls (Guardrails ~20), one line per finding;
    - the required header: its reply must start with `issue #$ARGUMENTS` and the output of
      `git diff --stat origin/main...HEAD -- . ':!pnpm-lock.yaml'`.
 

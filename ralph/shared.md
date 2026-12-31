@@ -3,7 +3,7 @@
 For the given GitHub Issue number, title, and body description, execute the steps below for
 the **phase** named in your prompt. The prompt holds this shared part plus your phase's steps
 (`ralph/build.md`, `ralph/review.md`, `ralph/merge.md`; `build` also gets the review steps 8-9 for
-the small-diff case). Don't read the `ralph/` files: everything you need is in the prompt.
+the small-diff case, and the `druri-plan` skill). Don't read the `ralph/` files: everything you need is in the prompt.
 
 ## Phases
 

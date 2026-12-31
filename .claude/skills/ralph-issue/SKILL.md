@@ -1,6 +1,6 @@
 ---
 name: ralph-issue
-description: Run one GitHub issue through the ralph loop the way run-ralph.sh does. Each phase (build → review → merge) runs as its own fresh subagent, following ralph/*.md, and the agents those instructions call for (investigator, planner, reviewers) are spawned too. Use when the user types /ralph-issue N or asks to "ralph issue N".
+description: Run one GitHub issue through the ralph loop the way run-ralph.sh does. Each phase (build → review → merge) runs as its own fresh subagent, following ralph/*.md, and the agents those instructions call for (investigator, reviewers) are spawned too. Use when the user types /ralph-issue N or asks to "ralph issue N".
 argument-hint: <issue-number> [interactive] [opus] [build|review|merge]
 disable-model-invocation: true
 ---
@@ -45,7 +45,7 @@ For each phase, spawn **one** `general-purpose` Agent with the chosen `model` an
 subagent protocol:
 
 ````
-Read <RALPH_HOME>/ralph/shared.md and your phase's file (<RALPH_HOME>/ralph/<phase>.md; for build also ralph/review.md) and execute PHASE <phase> for Issue #N.
+Read <RALPH_HOME>/ralph/shared.md and your phase's file (<RALPH_HOME>/ralph/<phase>.md; for build also ralph/review.md and, in full, <RALPH_HOME>/.claude/skills/druri-plan/SKILL.md, which is the `<druri-plan-skill>` text build.md refers to) and execute PHASE <phase> for Issue #N.
 
 Your working directory is this issue's worktree, <WT>, already on branch feature/issue-N. Work
 only inside it: start every Bash command with `cd <WT> &&` and give Read/Edit absolute paths
@@ -115,7 +115,9 @@ Run `gh api repos/{owner}/{repo}/issues/N --jq '{state, labels: [.labels[].name]
 - **Closed** → stop. The issue is done, or it was found all met on `main`.
 - **`needs-human` or `blocked`** → stop. Quote the comment that ralph posted.
 - **Open** → if the next phase is `review` and `<WT>/logs/issue-N.progress.md` has a line starting
-  `next: step 10`, the build already did the small review: skip to `merge`. If the next phase is
+  `next: step 10`, the build already did the small review: skip to `merge`. Never merge before you have launched the
+  Guardrails (`druri-plan`) reviewer for this issue and got its reply: if no phase requested it,
+  spawn a fresh `review` agent and tell it to request that reviewer; still none → stop and report. If the next phase is
   `merge` and not `interactive`, first run `cd "$WT" && "$RALPH_HOME/scripts/ralph-merge.sh" N`:
   exit 0 means merged, so go to step 7; otherwise spawn the merge agent. Otherwise spawn the
   next phase's agent, fresh. Don't reuse the previous phase's agent. If that

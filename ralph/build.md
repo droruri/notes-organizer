@@ -32,15 +32,18 @@
    - Done by the script. Confirm `git branch --show-current` prints `feature/issue-<ISSUE_NUMBER>`;
      if not, go to "If blocked". Don't create or switch branches.
 
-4. **Planning Phase**:
-   - Don't load `/druri-plan` into your own context (it's large and would ride along on every
-     later turn). Spawn one `general-purpose` Agent with this prompt: *"Run the `/druri-plan`
-     skill for Issue #<ISSUE_NUMBER>, scoped to these missing criteria: <list>. Conventions
-     already known: <what you learned in step 2>. Write the plan to
-     `logs/issue-<ISSUE_NUMBER>.plan.md` (max ~40 lines: each file to create/touch, what changes
-     in it, which tests cover it). Reply only `done`."* Then read that plan file and follow it.
-   - **Skip this step** if the missing criteria touch at most 2 files and need no new migration,
-     route or shared schema. Note `plan: skipped (small)` in the progress file and go to step 5.
+4. **Planning Phase** (always, also for a one-file change):
+   - The full `druri-plan` skill is in your prompt, inside `<druri-plan-skill>`. Its six rules bind
+     the plan and every edit you make. Don't load the skill again and don't spawn an agent to plan.
+     `CLAUDE.md` and `apps/*/CLAUDE.md` win where it differs, and you can't ask Dror: choose, and note
+     the choice under `decisions`.
+   - Write `logs/issue-<ISSUE_NUMBER>.plan.md` yourself before any code (~15 lines, at most ~40), scoped to
+     the missing criteria. `## Files`: each file to create/touch, why it is needed, what changes in it,
+     which tests cover it. `## Guardrails`: existing helpers to reuse (`file:line`; grep for them),
+     where each new piece of logic belongs, boundary values and how to guard them, what not to build.
+   - Resuming with a plan file already there → reuse it, don't plan again.
+   - Check every edit in step 5 against the six rules and `## Guardrails`. Leaving the plan is fine
+     when the code proves it wrong: note why under `decisions`.
 
 5. **TDD Phase**:
    - Before writing any code, load the `/full-stack-coding-standards` and `/typescript-conventions`

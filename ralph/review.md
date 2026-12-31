@@ -19,16 +19,27 @@ not bound by this block.
 
 8. **Code Review Phase**:
    - Size the diff: `git diff --shortstat origin/main...HEAD -- . ':!pnpm-lock.yaml'`.
-   - **Small (under ~150 changed lines):** one `caveman:cavecrew-reviewer` Agent covering both
-     axes (Standards = `CLAUDE.md` conventions, Spec = every acceptance criterion). In `build`, do
-     this right after step 7 (see "Phases").
-   - **Otherwise:** two `caveman:cavecrew-reviewer` Agents **in one message** (parallel), one
-     Standards, one Spec. Spawn them directly — don't load `/mattpocock-skills:code-review` into
+   - Spawn all reviewers **in one message** (parallel). The Guardrails reviewer runs for every size:
+     - **Small (under ~150 changed lines):** one `caveman:cavecrew-reviewer` Agent covering both
+       Standards (`CLAUDE.md` conventions) and Spec (every acceptance criterion), plus Guardrails. In
+       `build`, do this right after step 7 (see "Phases").
+     - **Otherwise:** two `caveman:cavecrew-reviewer` Agents, one Standards, one Spec, plus Guardrails.
+   - **Guardrails** = one `general-purpose` Agent with `model: sonnet` (it has to load a skill and
+     search the repo, which `cavecrew-reviewer` can't). Add to its prompt: *"Load the `/druri-plan`
+     skill and review the diff against its six rules: unneeded files or scope, reinvented helpers,
+     duplicated logic, units that don't earn their place, unguarded runtime values, logic in the
+     wrong file. `CLAUDE.md` and `apps/*/CLAUDE.md` win where the skill differs. A reuse or
+     duplication finding must cite the existing code (`file:line`): grep for it. Report only what is
+     worth changing, as `path:line: rule N: problem. Fix.` Review only, edit nothing."*
+     Do not load the skill yourself. The script looks for this agent in the session log and does not
+     merge without it.
+   - Spawn them directly — don't load `/mattpocock-skills:code-review` into
      your context; it would ride along on every later turn.
    - Give every reviewer: the issue number, the acceptance criteria (copied, not paraphrased), the
      diff command `git diff origin/main...HEAD -- . ':!pnpm-lock.yaml'`, and these limits: *"Run the diff
      command once. Open another file only to confirm a finding you already suspect from the diff —
-     no exploring. At most ~10 tool calls. One line per finding; none → `no findings`."*
+     no exploring. At most ~10 tool calls. One line per finding; none → `no findings`."* Guardrails gets
+     ~20 tool calls, and may also grep for existing code to reuse.
    - Do **not** read the diff yourself (no `git diff` output, no diff file in `/tmp`). You only
      take in the findings, then open just the hunks you need to fix.
    - Guard against a reviewer reviewing the wrong thing: tell each reviewer to start its reply with
@@ -37,6 +48,8 @@ not bound by this block.
      cheap). If it cites another issue or files outside the diff, discard its output and re-run it
      once; a second mismatch → "If blocked". Never record "0 findings" from a mismatched reviewer.
    - Fix any critical bugs or style issues identified during the review, re-run step 6, and push.
+     A Guardrails finding: confirm it in the cited code, then fix it. Skip it when the fix would grow
+     the diff beyond the issue's scope, and record it as `skipped: <reason>` in `review findings:`.
 
 9. **Update Issue Checklist in GitHub**:
    - Fetch the current body (`gh api repos/{owner}/{repo}/issues/<ISSUE_NUMBER> --jq .body > logs/issue-<ISSUE_NUMBER>.body.md`
