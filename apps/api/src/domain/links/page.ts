@@ -6,7 +6,8 @@ import { Tokenizer, TokenizerMode, type Token, type TokenHandler } from 'parse5'
 
 const TEXT_FOR_CLAUDE = 4_000;
 const MAX_PARAGRAPHS = 300;
-const CHUNK_CHARS = 64 * 1024;
+/** Small, because `readPage` can only stop between chunks and a hostile chunk parses slowly. */
+const CHUNK_CHARS = 8 * 1024;
 
 export type Page = {
   title: string | null;
