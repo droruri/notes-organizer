@@ -5,7 +5,7 @@ const URL_ = 'http://fixture.test/';
 const read = (html: string, signal = new AbortController().signal) => readPage(html, URL_, signal);
 /** A comment that takes exactly `length` characters and shows up nowhere. */
 const padding = (length: number) => `<!--${'x'.repeat(length - 7)}-->`;
-const CHUNK = 64 * 1024;
+const CHUNK = 8 * 1024;
 
 describe('readPage meta', () => {
   it('prefers og, then twitter, then the plain tags, with entities decoded', async () => {
