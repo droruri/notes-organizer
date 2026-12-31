@@ -101,7 +101,7 @@ describe('readPage hostile pages', () => {
     ['unclosed scripts', '<script>'.repeat(250_000)],
     ['one tag with very many attributes', `<div ${attributes}>`],
   ])('finishes on %s', async (_name, body) => {
-    expect(await read(`${head}${body}`, AbortSignal.timeout(3_000))).toMatchObject({
+    expect(await read(`${head}${body}`, AbortSignal.timeout(500))).toMatchObject({
       title: 'Hostile',
     });
   });
