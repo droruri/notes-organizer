@@ -14,7 +14,7 @@ How the script runs the epic, so you can explain it:
 
 - The DAG comes from each issue body: `## Blocked by` plus any "Depends on #N" line.
 - Each ready issue runs `run-ralph.sh <N>` in its own worktree (`.ralph/wt/issue-N`): build, PR,
-  Standards + Spec reviewers (one combined reviewer for a diff under ~150 lines), CI wait,
+  Standards + Spec reviewers (combined for a diff under ~150 lines) + a druri-plan reviewer, CI wait,
   squash-merge. Each phase is a fresh `claude` process, so it spawns reviewers itself.
 - At most `RALPH_EPIC_MAX` (default 3) run at once. After each finished run the DAG is re-read
   from GitHub and newly unblocked issues start.
